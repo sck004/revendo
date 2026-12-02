@@ -569,11 +569,11 @@ input[type=date].in{padding-right:10px}
 @media(max-width:600px){.term{height:70vh;font-size:12.5px}.term-bar .qc[data-q]{display:none}}
 
 /* gráfico por modelo */
-.seg{transition:stroke-width .25s var(--ease),opacity .25s}
-.enter .seg{animation:segin 1s var(--ease) both;animation-delay:calc(var(--i)*90ms + 150ms)}
+.dseg{transition:stroke-width .25s var(--ease),opacity .25s}
+.enter .dseg{animation:segin 1s var(--ease) both;animation-delay:calc(var(--i)*90ms + 150ms)}
 @keyframes segin{from{stroke-dasharray:0 460}}
-.donutc.hov .seg:not(.hl){opacity:.3}
-.seg.hl{stroke-width:34}
+.donutc.hov .dseg:not(.hl){opacity:.3}
+.dseg.hl{stroke-width:34}
 .dc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;padding:0 22%}
 .dc b{font:400 26px/1.1 "Inter Tight",Inter,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dc span{font-size:12.5px;color:var(--mute);margin-top:4px;line-height:1.3}
@@ -662,4 +662,72 @@ body:not([data-view=resumen]):not([data-view=stock]):not([data-view=ventas]) .fa
   .pnav{gap:8px}
   .pnav #exp-btn{flex:none}
   .demo{margin-bottom:14px}
+}
+
+/* buscador del móvil */
+.srch{position:fixed;left:0;right:0;top:0;height:100dvh;z-index:150;background:var(--bg);display:flex;flex-direction:column;opacity:0;transform:translateY(12px);transition:opacity .18s,transform .18s var(--ease)}
+.srch.on{opacity:1;transform:none}.srch.out{opacity:0}
+html.srch-open,html.srch-open body{overflow:hidden;overscroll-behavior:none}
+.srch-h{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+.srch-in{flex:1;display:flex;align-items:center;gap:10px;height:48px;padding:0 6px 0 14px;border-radius:15px;background:var(--panel);box-shadow:var(--sh);color:var(--mute)}
+.srch-in svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.srch-in input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:17px;color:var(--ink);height:100%;-webkit-appearance:none;appearance:none}
+.srch-in input::-webkit-search-cancel-button{display:none}
+.srch-clr{width:34px;height:34px;border-radius:50%;border:0;background:var(--panel2);color:var(--mute);display:grid;place-items:center;flex:none}
+.srch-clr svg{width:15px;height:15px}
+.srch-x{border:0;background:none;color:var(--acc);font-size:16px;font-weight:500;padding:8px 2px;flex:none}
+.srch-f{display:flex;gap:6px;padding:0 14px 8px}
+.srch-f button{height:34px;padding:0 14px;border-radius:11px;border:0;background:var(--panel2);color:var(--mute);font-size:14px;font-weight:500}
+.srch-f button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.srch-l{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 10px calc(16px + env(safe-area-inset-bottom))}
+.srch-n{font-size:12.5px;color:var(--mute);padding:8px 6px 6px;text-transform:uppercase;letter-spacing:.04em}
+.srch-r{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:10px 8px;border:0;border-radius:14px;background:none;text-align:left;color:var(--ink)}
+.srch-r:active{background:var(--panel2)}
+.srch-r .mini-art{width:28px;height:48px}
+.srch-r .t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.srch-r .t b{font-weight:500;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srch-r small{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srch-r .v{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.srch-r .v b{font-weight:500;font-variant-numeric:tabular-nums}
+.srch-r mark,.menu mark{background:var(--acc-soft);color:inherit;border-radius:4px;padding:0 1px}
+.srch-e{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:48px 24px;color:var(--mute)}
+.srch-e b{color:var(--ink);font-weight:500;font-size:17px}
+/* iOS amplía la página al escribir en campos con letra menor de 16 px y no la devuelve al quitar el teclado */
+@media(pointer:coarse){input:not(.mcode),textarea,select,#term-ta{font-size:16px!important}}
+
+/* formularios: números y campos que no se salen */
+.badd{display:grid!important;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.3fr) auto;gap:10px!important;align-items:center}
+.badd>*{min-width:0}
+.badd .bo{height:52px}
+input[type=date].in{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block;line-height:normal;text-align:left;font-variant-numeric:tabular-nums}
+input[type=date].in::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type=date].in::-webkit-datetime-edit{padding:0}
+.in,.money-in .in{font-variant-numeric:tabular-nums}
+.seg button{font-variant-numeric:tabular-nums}
+@media(max-width:600px){
+  #f-storage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .seg button{min-width:0;padding:0 8px}
+  .badd{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .badd .bk,.badd .bo{grid-column:1/-1}
+  .badd .bo{height:48px}
+  .kpis .kpi .sub{white-space:normal;overflow:visible;text-overflow:clip}
+}
+
+/* repaso en pantallas pequeñas */
+.sh-x{display:contents}
+.card-h{flex-wrap:wrap}
+@media(max-width:600px){
+  .card-h .legend{flex-basis:100%;order:3;gap:12px;font-size:13px}
+  /* Cuentas: en el móvil, solo lo importante y sin cortar cifras */
+  .ledger th:nth-child(2),.ledger td:nth-child(2),.ledger th:nth-child(4),.ledger td:nth-child(4),.ledger th:nth-child(5),.ledger td:nth-child(5),
+  .ledger th:nth-child(7),.ledger td:nth-child(7),.ledger th:nth-child(8),.ledger td:nth-child(8){display:none}
+  .ledger th:nth-child(3),.ledger td:nth-child(3){display:none}
+  .ledger th,.ledger td{white-space:nowrap;font-size:14px;padding-left:6px;padding-right:6px}
+  /* botones del pie de las ventanas: grandes y fáciles de pulsar */
+  .sh-f{padding:12px 16px calc(14px + env(safe-area-inset-bottom))}
+  .sh-f .sp{display:none}
+  .sh-f>.btn{flex:1 1 0;min-width:0}
+  .sh-f>.btn.pri,.sh-f>.btn.acc{flex:1.6 1 0}
+  .cuota .item b{white-space:normal}
+  .sh-x{flex-basis:100%;display:flex;justify-content:space-between;gap:10px}
 }

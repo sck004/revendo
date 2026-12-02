@@ -241,7 +241,7 @@ function openMenu(anchor,cfg){
   if(mobile||cfg.palette){scrimEl=document.createElement('div');scrimEl.className='menu-scrim';document.body.insertBefore(scrimEl,el);scrimEl.addEventListener('pointerdown',e=>{e.preventDefault();closeMenu()})}
   const ml=el.querySelector('.ml'),inp=el.querySelector('input');let act=0,list=[];
   const hi=(scroll=true)=>{ml.querySelectorAll('.mi').forEach(b=>b.classList.toggle('act',+b.dataset.i===act));if(scroll)ml.querySelector('.mi.act')?.scrollIntoView({block:'nearest'})};
-  const draw=()=>{const raw=(inp?.value||'').trim(),q=raw.toLowerCase();list=cfg.items().filter(i=>!q||(i.label+' '+(i.sub||'')+' '+(i.kw||'')+' '+(i.group||'')).toLowerCase().includes(q));
+  const draw=()=>{const raw=(inp?.value||'').trim(),q=raw.toLowerCase();list=cfg.filter?cfg.filter(raw,cfg.items()):cfg.items().filter(i=>!q||(i.label+' '+(i.sub||'')+' '+(i.kw||'')+' '+(i.group||'')).toLowerCase().includes(q));
     if(cfg.custom&&q&&!list.some(i=>i.label.toLowerCase()===q))list.push({value:raw,label:`Usar «${raw}»`,icon:IC.plus,group:'Personalizado'});
     act=list.findIndex(i=>cfg.value!==undefined&&i.value===cfg.value&&!i.run);if(act<0||q)act=0;
     let h='',g=null;list.forEach((it,i)=>{if(it.group&&it.group!==g){g=it.group;h+=`<div class="mg">${esc(g)}</div>`}
@@ -340,7 +340,7 @@ function cardDonut(S){const base=S.n?S.L:soldAll();const hist=!S.n&&base.length;
   const fmt=v=>units?`${v} ${pl(v,'ud.','uds.')}`:signed0(v);const totAll=units?sum(E,x=>x.n):sum(E,x=>x.v);
   donutData={E,units,fmt,tot,totAll,pos,label:units?'iPhones vendidos':'beneficio total'};
   const R=72,C=2*Math.PI*R,gap=E.length>1?4:0;let off=0;
-  const segs=tot>0?E.map((x,i)=>{const f=pos[i]/tot;if(f<=0)return'';const len=Math.max(.5,f*C-gap);const c=`<circle class="seg" data-i="${i}" r="${R}" cx="100" cy="100" fill="none" stroke="${cols[i]}" stroke-width="30" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" style="--i:${i}"><title>${esc(x.k)}</title></circle>`;off+=f*C;return c}).join(''):'';
+  const segs=tot>0?E.map((x,i)=>{const f=pos[i]/tot;if(f<=0)return'';const len=Math.max(.5,f*C-gap);const c=`<circle class="dseg" data-i="${i}" r="${R}" cx="100" cy="100" fill="none" stroke="${cols[i]}" stroke-width="30" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" style="--i:${i}"><title>${esc(x.k)}</title></circle>`;off+=f*C;return c}).join(''):'';
   const list=E.map((x,i)=>`<div class="dl" data-i="${i}"><i style="background:${cols[i]}"></i><span>${esc(x.k)}</span><b class="${!units&&x.v<0?'negc':''}">${esc(fmt(units?x.n:x.v))}</b><em>${tot?Math.round(pos[i]/tot*100):0}%</em></div>`).join('');
   return`<div class="card donutc"><div class="card-h"><h2>Por modelo</h2>${hist?'<span class="chip">Histórico</span>':''}</div>
   <div class="donut"><svg viewBox="0 0 200 200"><circle r="${R}" cx="100" cy="100" fill="none" stroke="var(--panel2)" stroke-width="30"/><g transform="rotate(-90 100 100)">${segs}</g></svg><div class="dc"><b id="dc-v">${esc(fmt(totAll))}</b><span id="dc-l">${tot?donutData.label:'Aún no hay ventas'}</span></div></div>
@@ -425,9 +425,9 @@ function stockList(L){return`<div class="scroll"><table class="tbl stack"><thead
 function vVentas(){const S=soldAll();const years=[...new Set(S.map(p=>p.sale.date.slice(0,4)))].sort().reverse();
   const ydd=dd('year',{cls:'pillish',aria:'Año',width:200,value:ui.year,items:()=>[{value:'all',label:'Todos los años'},...years.map(y=>({value:y,label:y}))],visualFor:()=>'',onChange:v=>{ui.year=v;fillVentas()}});
   return`<div class="view-h"><div><h1>Ventas</h1><p id="v-sub"></p></div></div>
-  <div class="toolbar"><label class="searchbox"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" data-in="q" placeholder="Buscar modelo, color, IMEI…" value="${esc(ui.q)}" autocomplete="off"></label><span class="sp"></span><div class="tb-row">${ydd}${viewToggle('vv',ui.vv)}<button class="btn icon-m" data-act="csv-sales" aria-label="Exportar CSV" title="Exportar CSV">${IC.dl}<span>Exportar</span></button></div></div>
+  <div class="toolbar"><label class="searchbox"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" data-in="q" placeholder="Buscar modelo, color, IMEI…" value="${esc(ui.q)}" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label><span class="sp"></span><div class="tb-row">${ydd}${viewToggle('vv',ui.vv)}<button class="btn icon-m" data-act="csv-sales" aria-label="Exportar CSV" title="Exportar CSV">${IC.dl}<span>Exportar</span></button></div></div>
   <div id="v-table"></div>`}
-function fillVentas(){const q=ui.q.trim().toLowerCase();const L=soldAll().filter(p=>(ui.year==='all'||p.sale.date.startsWith(ui.year))&&(!q||[p.model,p.storage,p.color,p.imei,p.notes,p.buy.source,p.sale.channel].join(' ').toLowerCase().includes(q)));
+function fillVentas(){const q=ui.q.trim().toLowerCase();const terms=qTerms(q);const L=soldAll().filter(p=>(ui.year==='all'||p.sale.date.startsWith(ui.year))&&phoneScore(p,terms)>=0);
   const t=$('#v-table');if(!t)return;L.sort((a,b)=>b.sale.date.localeCompare(a.sale.date));
   t.innerHTML=!L.length?`<div class="card empty">${phoneArt('iPhone 15','Rosa')}<h2>${soldAll().length?'Nada con esta búsqueda':'Aún no has vendido ningún iPhone'}</h2><p>${soldAll().length?'Prueba con otra búsqueda o con otro año.':'Cuando marques uno como vendido, aparecerá aquí con su beneficio.'}</p></div>`
     :ui.vv==='list'?`<div class="card">${salesTable(L,true)}</div>`:`<div class="grid">${L.map(soldCard).join('')}</div>`;$('#v-sub').textContent=`${L.length} ${pl(L.length,'venta','ventas')} · ${signed(sum(L,profitOf))} de beneficio`}
@@ -462,7 +462,7 @@ function vConta(){const y=ui.lyear,R=ledger(y),T=k=>sum(R,r=>r[k]);const ys=new 
   const K=(l,v,s,cls='')=>`<div class="card kpi ${cls}"><div class="l">${l}</div><div class="v"><b>${v}</b></div><div class="sub">${s}</div></div>`;
   return`<div class="view-h"><div><h1>Cuentas de ${y}</h1><p>Beneficio, gastos y dinero que entra y sale cada mes.</p></div><div class="pnav tb-row">${ydd}<button class="btn icon-m" data-act="csv-ledger" aria-label="Exportar CSV" title="Exportar CSV">${IC.dl}<span>Exportar</span></button></div></div>
   <div class="kpis">${K('Beneficio del año',signed0(T('ben')),`${T('ns')} ${pl(T('ns'),'iPhone vendido','iPhones vendidos')}`,'dk')}${K('Flujo de caja',signed0(T('flujo')),`entra ${money0(T('ing'))} · sale ${money0(T('sal'))}`,'or')}${K('Capital en stock',money0(sum(st,stockValue)),`${st.length} ${pl(st.length,'iPhone','iPhones')} sin vender`,'gr')}${K('Deuda en cuotas',money(debt),`Destacados ${y}: ${money(T('dest'))}`)}</div>
-  <div class="card"><div class="scroll"><table class="tbl"><thead><tr><th>Mes</th><th class="r">Compras</th><th class="r">Ventas</th><th class="r">Ingresos</th><th class="r">Coste vendido</th><th class="r">Beneficio</th><th class="r">Destacados</th><th class="r">Salidas</th><th class="r">Flujo de caja</th></tr></thead><tbody>${R.map(r=>`<tr${cur&&r.m>lastM?' style="opacity:.4"':''}><td>${cap(MES[r.m])}</td><td class="r n">${r.nb||'—'}</td><td class="r n">${r.ns||'—'}</td><td class="r n">${m2z(r.ing)}</td><td class="r n">${m2z(r.cogs)}</td><td class="r n"><b class="${r.ben<0?'negc':r.ben>0?'pos':''}" style="font-weight:500">${s2z(r.ben)}</b></td><td class="r n">${m2z(r.dest)}</td><td class="r n">${m2z(r.sal)}</td><td class="r n ${r.flujo<0?'negc':''}">${s2z(r.flujo)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td class="r n">${T('nb')}</td><td class="r n">${T('ns')}</td><td class="r n">${m2(T('ing'))}</td><td class="r n">${m2(T('cogs'))}</td><td class="r n">${s2(T('ben'))}</td><td class="r n">${m2(T('dest'))}</td><td class="r n">${m2(T('sal'))}</td><td class="r n">${s2(T('flujo'))}</td></tr></tfoot></table></div></div>
+  <div class="card"><div class="scroll"><table class="tbl ledger"><thead><tr><th>Mes</th><th class="r">Compras</th><th class="r">Ventas</th><th class="r">Ingresos</th><th class="r">Coste vendido</th><th class="r">Beneficio</th><th class="r">Destacados</th><th class="r">Salidas</th><th class="r">Flujo de caja</th></tr></thead><tbody>${R.map(r=>`<tr${cur&&r.m>lastM?' style="opacity:.4"':''}><td>${cap(MES[r.m])}</td><td class="r n">${r.nb||'—'}</td><td class="r n">${r.ns||'—'}</td><td class="r n">${m2z(r.ing)}</td><td class="r n">${m2z(r.cogs)}</td><td class="r n"><b class="${r.ben<0?'negc':r.ben>0?'pos':''}" style="font-weight:500">${s2z(r.ben)}</b></td><td class="r n">${m2z(r.dest)}</td><td class="r n">${m2z(r.sal)}</td><td class="r n ${r.flujo<0?'negc':''}">${s2z(r.flujo)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td class="r n">${T('nb')}</td><td class="r n">${T('ns')}</td><td class="r n">${m2(T('ing'))}</td><td class="r n">${m2(T('cogs'))}</td><td class="r n">${s2(T('ben'))}</td><td class="r n">${m2(T('dest'))}</td><td class="r n">${m2(T('sal'))}</td><td class="r n">${s2(T('flujo'))}</td></tr></tfoot></table></div></div>
   <p class="note"><b>Beneficio</b>: lo que cobras por cada venta menos todo lo que te costó ese iPhone (compra o total de cuotas, otros gastos, destacados y gastos de venta), en el mes en que lo vendes. <b>Flujo de caja</b>: el dinero que entra y sale de verdad cada mes; las cuotas cuentan en su fecha y los destacados el día que los pagas.</p>`}
 
 /* ================= base de datos ================= */
@@ -639,7 +639,7 @@ function openPhone(p){const isNew=!p;const t=iso(today());
   </div>`:''}
   <div class="f" style="margin-top:14px"><label for="f-notes">Notas</label><textarea class="in" id="f-notes" rows="2" placeholder="Cualquier detalle que quieras recordar">${esc(p.notes||'')}</textarea></div>
   <div class="err" id="f-err" style="margin-top:12px"></div></form>
-  <div class="sh-f">${isNew?'':`<button class="btn dng sm" data-act="del">${IC.trash}Eliminar</button>${s?'<button class="btn ghost sm" data-act="unsell">Deshacer venta</button>':''}`}<span class="sp"></span><button class="btn soft" data-act="close">Cancelar</button><button class="btn pri" id="f-save">${isNew?'Añadir al stock':'Guardar'}</button></div></div>`,'lg');
+  <div class="sh-f">${isNew?'':`<div class="sh-x"><button class="btn dng sm" data-act="del">${IC.trash}Eliminar</button>${s?'<button class="btn ghost sm" data-act="unsell">Deshacer venta</button>':''}</div>`}<span class="sp"></span><button class="btn soft" data-act="close">Cancelar</button><button class="btn pri" id="f-save">${isNew?'Añadir al stock':'Guardar'}</button></div></div>`,'lg');
   sheet.querySelectorAll('.seg,.incl').forEach(g=>g.addEventListener('click',e=>{const bt=e.target.closest('button');if(!bt)return;if(g.classList.contains('incl'))bt.setAttribute('aria-pressed',bt.getAttribute('aria-pressed')!=='true');else{g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===bt));if(g.id==='f-method'){draft.buy.method=bt.dataset.k;$('#finbox').classList.toggle('hide',bt.dataset.k!=='fin');drawCuotas()}}updPrev()}));
   ['f-total','f-first','f-bprice','f-bdate','f-extra','f-ask','f-battery','s-price','s-fees'].forEach(id=>$('#'+id)?.addEventListener('input',()=>{drawCuotas();updPrev()}));
   drawCuotas();drawBoosts();updPrev();
@@ -657,7 +657,7 @@ function drawBoosts(){const box=$('#f-boosts');if(!box)return;const L=draft.boos
   box.innerHTML=(L.length?L.map((b,i)=>`<div><span class="chip acc">${IC.bolt}</span><span class="t">${esc(b.kind||'Destacado')} · <span class="mute">${fmtD(b.date)}</span></span><b class="n" style="font-weight:500">${money(b.cost)}</b><button type="button" class="ic" data-bi="${i}" aria-label="Quitar destacado">${IC.x}</button></div>`).join(''):'<div class="mute small">Sin destacar todavía.</div>')+`<div><button type="button" class="btn sm soft boost-btn" id="f-addb">${IC.bolt}Añadir destacado</button></div>`;
   box.querySelectorAll('[data-bi]').forEach(x=>x.onclick=()=>{draft.boosts.splice(+x.dataset.bi,1);drawBoosts();updPrev()});
   $('#f-addb').onclick=()=>{const row=$('#f-addb').parentElement;const pre=settings.boosts?.[0];
-    row.innerHTML=`<div style="flex:2">${dd('nb-kind',{value:pre?.name||'Destacado',custom:true,search:true,items:boostKinds,visualFor:()=>'',onChange:(v,it)=>{if(it.cost)$('#nb-cost').value=String(it.cost).replace('.',',')}})}</div><div style="flex:1">${moneyIn('nb-cost',pre?String(pre.cost).replace('.',','):'')}</div><input class="in" type="date" id="nb-date" value="${iso(today())}" style="flex:1.3"><button type="button" class="btn sm acc" id="nb-ok">Añadir</button>`;row.style.flexWrap='wrap';
+    row.className='badd';row.innerHTML=`<div class="bk">${dd('nb-kind',{value:pre?.name||'Destacado',custom:true,search:true,items:boostKinds,visualFor:()=>'',onChange:(v,it)=>{if(it.cost)$('#nb-cost').value=String(it.cost).replace('.',',')}})}</div><div class="bc">${moneyIn('nb-cost',pre?String(pre.cost).replace('.',','):'')}</div><input class="in bd" type="date" id="nb-date" value="${iso(today())}" aria-label="Fecha del destacado"><button type="button" class="btn sm acc bo" id="nb-ok">Añadir</button>`;
     $('#nb-ok').onclick=()=>{const c=numIn($('#nb-cost').value);if(!c){$('#nb-cost').focus();return}(draft.boosts??=[]).push({kind:ddVal('nb-kind')||'Destacado',cost:c,date:$('#nb-date').value||iso(today())});drawBoosts();updPrev()}}}
 const boostKinds=()=>{const L=(settings.boosts||[]).map(b=>({value:b.name,label:b.name,sub:money(b.cost),cost:b.cost,icon:IC.bolt}));['Destacado','Destacado 7 días','Destacado en mi ciudad','Subir al principio'].forEach(n=>{if(!L.some(x=>x.value===n))L.push({value:n,label:n,icon:IC.bolt})});return L};
 function savePhone(){const v=id=>$('#'+id)?.value.trim()??'';const err=$('#f-err');
@@ -720,12 +720,61 @@ function openSettings(){const pref=themePref();
       if(j.settings&&typeof j.settings==='object'){settings={months:3,boosts:[],...j.settings};saveSettings()}toast(`${L.length} ${pl(L.length,'iPhone importado','iPhones importados')}`)}}catch{toast('No se pudo leer el archivo','err')}}}
 
 /* ----- buscador ⌘K ----- */
-function openPalette(){const go=v=>()=>{location.hash=v};
+/* ----- búsqueda ----- */
+const norm=t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const reEsc=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function phoneHay(p){return norm([p.model,p.storage,p.color,p.grade,p.imei,p.notes,p.buy?.source,p.sale?.channel,inclLabel(p.buy?.includes).join(' '),
+  p.sale?'vendido vendidos':'stock en venta',p.listed?'publicado':'',p.buy?.method==='fin'?'financiado cuotas plazos':'de golpe contado',nb(p)?'destacado':''].join(' · '))}
+// Cada palabra tiene que aparecer al principio de una palabra («12» no encuentra «128 GB»; «az» sí encuentra «azul»).
+// Números largos (5+ cifras) se buscan en cualquier sitio, para el IMEI.
+function termRe(t){return /^\d{5,}$/.test(t)?new RegExp(reEsc(t)):/^\d+$/.test(t)?new RegExp('(^|\\D)'+reEsc(t)+'(?!\\d)'):new RegExp('(^|[^a-z0-9])'+reEsc(t))}
+function phoneScore(p,terms){if(!terms.length)return 1;const h=phoneHay(p),m=norm(p.model);let sc=0;
+  for(const t of terms){const re=termRe(t);if(!re.test(h))return -1;sc+=re.test(m)?3:1}return sc+(p.sale?0:.5)}
+const qTerms=q=>norm(q).split(/[\s,·]+/).filter(Boolean).map(t=>t.replace(/^iphone$/,'')).filter(Boolean);
+function searchPhones(q,limit=80){const terms=qTerms(q);const L=phones.map(p=>({p,s:phoneScore(p,terms)})).filter(x=>x.s>=0);
+  L.sort((a,b)=>b.s-a.s||(!a.p.sale&&b.p.sale?-1:a.p.sale&&!b.p.sale?1:(b.p.sale?.date||b.p.buy.date||'').localeCompare(a.p.sale?.date||a.p.buy.date||'')));return L.slice(0,limit).map(x=>x.p)}
+const phoneSub=p=>[p.color||'Sin color',p.sale?`vendido ${fmtD(p.sale.date)} · ${signed(profitOf(p))}`:`en stock · ${daysIn(p)} ${pl(daysIn(p),'día','días')}`].join(' · ');
+const isTouch=()=>matchMedia('(pointer:coarse)').matches||innerWidth<860;
+
+function openPalette(){if(isTouch())return openSearch();const go=v=>()=>{location.hash=v};
   openMenu(null,{palette:true,search:true,searchPh:'Busca un iPhone, un color, un IMEI… o una acción',items:()=>[
     {label:'Nuevo iPhone',icon:IC.plus,group:'Acciones',kbd:'N',run:()=>openPhone()},
     {label:'Ir a Resumen',icon:IC.home,group:'Acciones',run:go('resumen')},{label:'Ir a Stock',icon:IC.caseI,group:'Acciones',run:go('stock')},{label:'Ir a Ventas',icon:IC.tag,group:'Acciones',run:go('ventas')},{label:'Ir a Cuotas',icon:IC.card,group:'Acciones',run:go('cuotas')},{label:'Ir a Cuentas',icon:IC.dl,group:'Acciones',run:go('contabilidad')},{label:'Abrir la consola de la base de datos',icon:IDB.term,group:'Acciones',run:go('datos')},
     {label:'Cambiar a modo '+(document.documentElement.dataset.theme==='dark'?'claro':'oscuro'),icon:IC.moon,group:'Acciones',run:()=>toggleTheme()},
-    ...[...unsold().sort((a,b)=>(a.buy.date||'').localeCompare(b.buy.date||'')),...soldAll()].map(p=>({label:label(p),sub:`${p.color||'Sin color'} · ${p.sale?`vendido ${fmtD(p.sale.date)} · ${signed(profitOf(p))}`:`en stock · ${daysIn(p)} días · ${money(stockValue(p))}`}`,kw:[p.imei,p.notes,p.grade].join(' '),group:p.sale?'Vendidos':'En stock',visual:phoneArt(p.model,p.color,'mini-art'),run:()=>openPhone(p)}))]})}
+  ],filter:(raw,acts)=>{const q=norm(raw).trim();const P=searchPhones(raw,q?40:12).map(p=>({label:label(p),sub:phoneSub(p),group:q?'iPhones':(p.sale?'Vendidos recientes':'En stock'),visual:phoneArt(p.model,p.color,'mini-art'),run:()=>openPhone(p)}));
+    if(!q)return[...acts,...P];const A=acts.filter(a=>qTerms(raw).every(t=>norm(a.label).includes(t)));return[...P,...A]}})}
+
+/* Buscador a pantalla completa para el móvil: se ajusta al teclado y deja la página donde estaba */
+function openSearch(){if($('#srch'))return;closeMenu();const y=scrollY,B=document.body,H=document.documentElement;
+  const el=document.createElement('div');el.id='srch';el.className='srch';el.setAttribute('role','dialog');el.setAttribute('aria-label','Buscar iPhone');
+  let filt='all';
+  el.innerHTML=`<div class="srch-h"><label class="srch-in">${IC.search}<input id="srch-q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Modelo, color, IMEI…"><button type="button" class="srch-clr" aria-label="Borrar" hidden>${IC.x}</button></label><button type="button" class="srch-x">Cancelar</button></div>
+    <div class="srch-f" role="group" aria-label="Filtrar"><button data-f="all" aria-pressed="true">Todos</button><button data-f="stock" aria-pressed="false">En stock</button><button data-f="sold" aria-pressed="false">Vendidos</button></div>
+    <div class="srch-l" id="srch-l"></div>`;
+  B.append(el);
+  // bloquea la página de detrás sin que salte al cerrar el teclado
+  B.style.position='fixed';B.style.top=-y+'px';B.style.left='0';B.style.right='0';H.classList.add('srch-open');
+  const vv=window.visualViewport,fit=()=>{const h=vv?vv.height:innerHeight;el.style.height=h+'px';el.style.top=(vv?vv.offsetTop:0)+'px'};fit();
+  vv?.addEventListener('resize',fit);vv?.addEventListener('scroll',fit);
+  const inp=$('#srch-q'),list=$('#srch-l'),clr=el.querySelector('.srch-clr');
+  const draw=()=>{const q=inp.value;clr.hidden=!q;let L=searchPhones(q,200);if(filt==='stock')L=L.filter(p=>!p.sale);if(filt==='sold')L=L.filter(p=>p.sale);
+    const terms=qTerms(q);
+    list.innerHTML=L.length?`<div class="srch-n">${q?`${L.length} ${pl(L.length,'resultado','resultados')}`:filt==='sold'?'Vendidos, del más reciente':filt==='stock'?'En stock':'Todos tus iPhones'}</div>`+L.map(p=>{const pr=p.sale?profitOf(p):null;
+      return`<button type="button" class="srch-r" data-id="${esc(p.id)}">${phoneArt(p.model,p.color,'mini-art')}<span class="t"><b>${hl(label(p),terms)}</b><small>${hl([p.color||'Sin color',p.grade,p.imei?'IMEI '+p.imei:''].filter(Boolean).join(' · '),terms)}</small></span><span class="v">${p.sale?`<b class="${pr<0?'negc':'pos'}">${esc(signed0(pr))}</b><small>vendido ${esc(fmtD(p.sale.date))}</small>`:`<b>${esc(money0(stockValue(p)))}</b><small>${daysIn(p)} ${pl(daysIn(p),'día','días')} en stock</small>`}</span></button>`}).join('')
+      :`<div class="srch-e">${phones.length?`<b>Nada con «${esc(q)}»</b><span>Prueba con el modelo (por ejemplo «15 pro»), el color o parte del IMEI.</span>`:'<b>Aún no tienes iPhones</b>'}</div>`;list.scrollTop=0};
+  const close=(then)=>{vv?.removeEventListener('resize',fit);vv?.removeEventListener('scroll',fit);inp.blur();
+    B.style.position=B.style.top=B.style.left=B.style.right='';H.classList.remove('srch-open');scrollTo(0,y);el.classList.add('out');setTimeout(()=>{el.remove();then?.()},RM?0:180)};
+  inp.addEventListener('input',draw);
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();inp.blur()}else if(e.key==='Escape')close()});
+  clr.onclick=()=>{inp.value='';draw();inp.focus()};
+  el.querySelector('.srch-x').onclick=()=>close();
+  el.querySelector('.srch-f').onclick=e=>{const b=e.target.closest('button');if(!b)return;filt=b.dataset.f;el.querySelectorAll('.srch-f button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw()};
+  // al deslizar la lista se esconde el teclado y se ven más resultados
+  list.addEventListener('touchstart',()=>{if(document.activeElement===inp)inp.blur()},{passive:true});
+  list.addEventListener('click',e=>{const r=e.target.closest('.srch-r');if(!r)return;const p=phones.find(x=>x.id===r.dataset.id);close(()=>p&&openPhone(p))});
+  draw();requestAnimationFrame(()=>{el.classList.add('on');inp.focus()})}
+function hl(text,terms){let h=esc(text);if(!terms.length)return h;
+  for(const t of terms){if(t.length<1)continue;const re=new RegExp('('+reEsc(esc(t))+')','gi');h=h.replace(re,'<mark>$1</mark>')}return h}
 
 /* ----- exportar ----- */
 function saveFile(name,text){try{const type=name.endsWith('.csv')?'text/csv':'application/json';const url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast('Archivo descargado')}catch{toast('No se pudo exportar','err')}}
@@ -807,7 +856,7 @@ function route(){const h=location.hash.slice(1);ui.view=VIEWS.includes(h)?h:'res
 addEventListener('hashchange',route);route();boot();
 
 /* ================= acceso ================= */
-const APP_V='14';
+const APP_V='16';
 // Si hay una versión nueva publicada, se recarga sola (GitHub deja la página en caché unos minutos)
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);
   if(v&&v!==APP_V&&!pending&&scrim.hidden){const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())}}catch{}}
