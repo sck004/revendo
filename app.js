@@ -617,7 +617,7 @@ function openPhone(p){const isNew=!p;const t=iso(today());
    <div class="f"><span class="lab">Dónde lo compraste</span>${sdd}</div>
    <div class="f"><label for="f-extra">Otros gastos</label>${moneyIn('f-extra',p.extra||'','0')}</div>
    <div class="f full"><span class="lab">Venía con</span>${inclHTML('f-incl',b.includes)}</div>
-   <div class="f full"><span class="lab">Cómo lo pagaste</span><div class="seg big" id="f-method"><button type="button" data-k="cash" aria-pressed="${!fin}">De golpe<small>Pagado entero al comprar</small></button><button type="button" data-k="fin" aria-pressed="${fin}">Financiado<small>A plazos, mes a mes</small></button></div></div>
+   <div class="f full"><span class="lab">Cómo lo pagaste</span><div class="seg big" id="f-method"><button type="button" data-k="cash" aria-pressed="${!fin}">De golpe<small>Todo al comprarlo</small></button><button type="button" data-k="fin" aria-pressed="${fin}">Financiado<small>A plazos, mes a mes</small></button></div></div>
   </div>
   <div id="finbox" class="${fin?'':'hide'}"><div class="fgrid" style="margin-top:14px">
    <div class="f"><span class="lab">Número de cuotas</span>${mndd}</div>
@@ -856,7 +856,7 @@ function route(){const h=location.hash.slice(1);ui.view=VIEWS.includes(h)?h:'res
 addEventListener('hashchange',route);route();boot();
 
 /* ================= acceso ================= */
-const APP_V='18';
+const APP_V='19';
 // Si hay una versión nueva publicada, se recarga sola (GitHub deja la página en caché unos minutos)
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);
   if(v&&v!==APP_V&&!pending&&scrim.hidden){const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())}}catch{}}

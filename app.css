@@ -732,3 +732,7 @@ input[type=date].in::-webkit-datetime-edit{padding:0}
   .cuota .item b{white-space:normal}
   .sh-x{flex-basis:100%;display:flex;justify-content:space-between;gap:10px}
 }
+
+/* botones grandes con subtítulo: el texto se parte en vez de cortarse */
+.seg.big button{height:auto;min-height:60px;padding:10px 16px;white-space:normal;gap:2px}
+.seg.big button small{display:block;line-height:1.25}
