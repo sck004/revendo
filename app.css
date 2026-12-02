@@ -111,8 +111,8 @@ svg{display:block}
 .tabs{display:inline-flex;gap:4px;padding:5px;border-radius:16px;background:var(--panel2)}
 .tabs button,.tabs a{border:0;background:transparent;height:40px;padding:0 16px;border-radius:12px;font-weight:500;color:var(--ink2);transition:background .25s,color .25s,box-shadow .25s;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 .tabs button:hover{color:var(--ink)}
-.tabs [aria-pressed=true]{background:var(--acc);color:#fff;box-shadow:0 8px 18px -10px var(--acc)}
-.tabs.mono [aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.12)}
+.tabs [aria-pressed=true],.tabs button[aria-pressed=true]:hover{background:var(--acc);color:#fff;box-shadow:0 8px 18px -10px var(--acc)}
+.tabs.mono [aria-pressed=true],.tabs.mono button[aria-pressed=true]:hover{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.12)}
 .tabs.full{display:flex}.tabs.full button{flex:1}
 .tabs.on-panel{background:var(--panel2)}
 
@@ -736,3 +736,16 @@ input[type=date].in::-webkit-datetime-edit{padding:0}
 /* botones grandes con subtítulo: el texto se parte en vez de cortarse */
 .seg.big button{height:auto;min-height:60px;padding:10px 16px;white-space:normal;gap:2px}
 .seg.big button small{display:block;line-height:1.25}
+
+/* En pantallas táctiles el «ratón encima» se queda pegado tras tocar: se anulan esos efectos */
+@media(hover:none){
+  .tabs button:not([aria-pressed=true]):hover{color:var(--ink2)}
+  .btn:hover,.nav a:hover,.rbtn:hover,.logo:hover{transform:none}
+  .pc:hover{transform:none;box-shadow:var(--sh)}
+  .pc:hover .ph .art{transform:none}
+  .tbl tbody tr.click:hover td{background:transparent}
+  .ic:hover,.btn.ghost:hover{background:transparent;color:var(--mute)}
+  .seg button:hover,.dd:hover,.in:hover{border-color:var(--line)}
+  .presets button:hover{border-color:var(--line);color:inherit}
+  .search-btn:hover{color:var(--mute)}
+}
