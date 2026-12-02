@@ -794,18 +794,60 @@ function route(){const h=location.hash.slice(1);ui.view=VIEWS.includes(h)?h:'res
 addEventListener('hashchange',route);route();boot();
 
 /* ================= acceso ================= */
-const APP_V='11';
+const APP_V='12';
 // Si hay una versión nueva publicada, se recarga sola (GitHub deja la página en caché unos minutos)
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);
   if(v&&v!==APP_V&&!pending&&scrim.hidden){const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())}}catch{}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});setInterval(checkUpdate,15*60*1000);
 async function boot(){checkUpdate();setSync('loading');let ses=null;try{ses=(await sb.auth.getSession()).data.session}catch{}
-  if(ses&&await checkOwner(ses))return start();showLogin()}
-async function checkOwner(ses){try{const{data,error}=await sb.rpc('revendo_status');if(error)throw error;if(data.is_owner){AUTH.ok=true;AUTH.email=ses?.user?.email||'';return true}}catch{if(ses){AUTH.ok=true;AUTH.email=ses.user?.email||'';return true}}return false}
+  if(ses)return afterPassword(ses);showLogin()}
+// Tras la contraseña: comprueba que es la cuenta dueña y pide el código de verificación en dos pasos
+async function afterPassword(ses,msg){AUTH.email=ses?.user?.email||'';
+  let st=null;try{const r=await withTimeout(sb.rpc('revendo_status'),8000);if(!r.error)st=r.data}catch{}
+  if(st&&!(st.is_owner_user??st.is_owner)){await sb.auth.signOut().catch(()=>{});return showLogin('Esta cuenta no tiene acceso a Revendo')}
+  let aal=null;try{aal=(await sb.auth.mfa.getAuthenticatorAssuranceLevel()).data}catch{}
+  if(aal?.currentLevel==='aal2'){AUTH.ok=true;return start()}
+  let fs=null;try{fs=(await sb.auth.mfa.listFactors()).data}catch{}
+  const ok=(fs?.totp||[]).find(f=>f.status==='verified');
+  if(ok)return drawMfa('verify',{factorId:ok.id,msg});
+  for(const f of(fs?.all||[]))if(f.status!=='verified')await sb.auth.mfa.unenroll({factorId:f.id}).catch(()=>{});
+  return drawMfa('enroll',{msg})}
 function start(){$('#login')?.remove();document.body.classList.remove('locked');reload()}
 let lostOnce=false;
-async function authLost(){if(lostOnce||!AUTH.ok)return;lostOnce=true;const ses=(await sb.auth.getSession()).data.session;if(ses&&await checkOwner(ses)){lostOnce=false;return}AUTH.ok=false;showLogin('Tu sesión ha caducado. Vuelve a entrar.');lostOnce=false}
+async function authLost(){if(lostOnce||!AUTH.ok)return;lostOnce=true;AUTH.ok=false;const ses=(await sb.auth.getSession()).data.session;
+  if(ses)await afterPassword(ses,'Por seguridad, vuelve a poner el código.');else showLogin('Tu sesión ha caducado. Vuelve a entrar.');lostOnce=false}
 async function logout(){await sb.auth.signOut().catch(()=>{});AUTH.ok=false;phones=[];settings={months:3,boosts:[]};loaded=false;render();showLogin()}
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+async function drawMfa(mode,o={}){document.body.classList.add('locked');setSync('loading');$('#login')?.remove();
+  const el=document.createElement('div');el.id='login';el.className='login';document.body.append(el);
+  let factorId=o.factorId,qr='',secret='',uri='';
+  if(mode==='enroll'){el.innerHTML='<div class="lcard"><p class="mute">Preparando…</p></div>';
+    const r=await sb.auth.mfa.enroll({factorType:'totp',friendlyName:'Revendo '+new Date().toISOString().slice(0,16),issuer:'Revendo'});
+    if(r.error){el.innerHTML=`<div class="lcard"><p class="lerr">No se pudo preparar la verificación: ${esc(r.error.message)}</p><button class="btn soft" id="m-out">Cerrar sesión</button></div>`;$('#m-out').onclick=logout;return}
+    factorId=r.data.id;qr=r.data.totp.qr_code;secret=r.data.totp.secret;uri=r.data.totp.uri}
+  const head=`<div class="lhead"><span class="logo shield">${'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>'}</span><div><h1>${mode==='enroll'?'Protege tu cuenta':'Código de verificación'}</h1><p>${mode==='enroll'?'Verificación en dos pasos: además de la contraseña, un código que cambia cada 30 segundos':'Abre Contraseñas (o tu app de autenticación) y escribe el código de Revendo'}</p></div></div>`;
+  const enroll=mode!=='enroll'?'':`<ol class="msteps">
+      <li>${isIOS?`Pulsa <b>Añadir a Contraseñas</b> y guarda el código de verificación.`:`Escanea este código con la <b>cámara del iPhone</b> y pulsa <b>Añadir código de verificación en Contraseñas</b>.`}</li>
+      <li>Escribe aquí el código de 6 cifras que te aparece.</li></ol>
+    ${isIOS?`<a class="btn soft madd" href="${esc(uri)}">Añadir a Contraseñas</a>`:`<div class="mqr"><img alt="Código QR para la verificación en dos pasos" src="${esc(qr)}"></div>`}
+    <details class="msec"><summary>¿No puedes ${isIOS?'añadirlo':'escanearlo'}? Escribe esta clave a mano</summary><code id="m-secret">${esc(secret.replace(/(.{4})/g,'$1 ').trim())}</code><button type="button" class="btn soft" id="m-copy">Copiar clave</button></details>`;
+  el.innerHTML=`<form class="lcard" novalidate>${head}${enroll}
+    <label class="f"><span class="lab">Código de 6 cifras</span><input class="in mcode" id="m-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" placeholder="000000" required></label>
+    <p class="lerr" id="m-err" role="alert">${o.msg?esc(o.msg):''}</p>
+    <button class="btn pri" id="m-go" type="submit">${mode==='enroll'?'Activar y entrar':'Entrar'}</button>
+    <button class="lalt" type="button" id="m-out">Cerrar sesión</button>
+    ${mode==='enroll'?'':'<p class="lnote">¿Has perdido el móvil? Desde Supabase (Authentication → Users → tu usuario) puedes quitar la verificación y volver a configurarla.</p>'}</form>`;
+  const code=$('#m-code'),err=t=>{$('#m-err').textContent=t};setTimeout(()=>code.focus(),60);
+  $('#m-out').onclick=logout;
+  $('#m-copy')?.addEventListener('click',()=>{navigator.clipboard?.writeText(secret).then(()=>toast('Clave copiada'),()=>{})});
+  code.addEventListener('input',()=>{code.value=code.value.replace(/\D/g,'').slice(0,6);if(code.value.length===6)el.querySelector('form').requestSubmit()});
+  el.querySelector('form').onsubmit=async e=>{e.preventDefault();const c=code.value.trim(),btn=$('#m-go');err('');
+    if(!/^\d{6}$/.test(c))return err('Escribe las 6 cifras del código');
+    btn.disabled=true;btn.textContent='Comprobando…';
+    const r=await sb.auth.mfa.challengeAndVerify({factorId,code:c});
+    if(r.error){btn.disabled=false;btn.textContent=mode==='enroll'?'Activar y entrar':'Entrar';code.value='';code.focus();
+      const m=r.error.message||'';return err(/invalid|expired|incorrect/i.test(m)?'Código incorrecto o caducado. Prueba con el siguiente.':/rate|too many/i.test(m)?'Demasiados intentos. Espera un momento.':/fetch|network|load failed/i.test(m)?'No hay conexión a internet':m)}
+    AUTH.ok=true;el.classList.add('out');setTimeout(start,250);if(mode==='enroll')toast('Verificación en dos pasos activada')}}
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
 function showLogin(msg){document.body.classList.add('locked');let known=null;try{known=localStorage.getItem('revendo-has-owner')}catch{}
   drawLogin(msg,known==='0');
@@ -827,8 +869,7 @@ function drawLogin(msg,create){$('#login')?.remove();
     btn.disabled=true;btn.textContent=create?'Creando…':'Entrando…';
     try{if(create){const r=await sb.auth.signUp({email:mail,password:pass});if(r.error)throw r.error}
       const r=await sb.auth.signInWithPassword({email:mail,password:pass});if(r.error)throw r.error;
-      if(!await checkOwner(r.data.session)){await sb.auth.signOut();throw new Error('Esta cuenta no tiene acceso a Revendo')}
-      try{localStorage.setItem('revendo-has-owner','1')}catch{}el.classList.add('out');setTimeout(start,250);if(create)toast('Cuenta creada. ¡Bienvenido!')}
+      try{localStorage.setItem('revendo-has-owner','1')}catch{}await afterPassword(r.data.session)}
     catch(x){const m=String(x?.message||x);btn.disabled=false;btn.textContent=create?'Crear cuenta':'Entrar';
       err(/Invalid login/i.test(m)?'Email o contraseña incorrectos':/already registered|ya tiene dueño|Database error saving/i.test(m)?'Ya existe una cuenta en Revendo. Entra con ella.':/fetch|network|load failed/i.test(m)?'No hay conexión a internet':/rate limit/i.test(m)?'Demasiados intentos. Espera un momento.':m)}}}
 }
