@@ -460,7 +460,7 @@ const IDB={table:SV('<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path 
 async function dbLoad(){try{DB.info=await api('/db/schema')}catch(e){DB.info={error:e.message}}if(ui.view==='datos'){drawDbSide();const sub=$('#db-sub');if(sub)sub.textContent=dbSubtitle()}}
 function dbSubtitle(){const i=DB.info;if(!i)return'Conectando…';if(i.error)return'No se pudo leer la base de datos: '+i.error;const pgv=(i.version||'').match(/PostgreSQL [\d.]+/)?.[0]||'PostgreSQL';
   return`${pgv} · base «${i.db}» · ${i.relations.filter(r=>r.kind==='tabla').length} tablas · ${i.relations.filter(r=>r.kind==='vista').length} vistas · ${fmtBytes(i.bytes)}`}
-function vDatos(){if(!DB.info)dbLoad();
+function vDatos(){if(!DB.info||DB.info.error)dbLoad();
   return`<div class="view-h"><div><h1>Base de datos</h1><p id="db-sub">${esc(dbSubtitle())}</p></div><div class="tabs mono" id="db-mode"><button data-act="db-mode" data-k="ro" aria-pressed="${!DB.write}">Solo lectura</button><button data-act="db-mode" data-k="rw" class="rw" aria-pressed="${DB.write}">Permitir cambios</button></div></div>
   <div class="dbgrid"><aside class="card dbside" id="db-side"></aside><section class="dbmain"><div class="tabs mono" id="db-tabs"></div><div id="db-pane"></div></section></div>`}
 function mountDatos(){drawDbSide();drawDbTabs();drawDbPane()}
@@ -794,7 +794,7 @@ function route(){const h=location.hash.slice(1);ui.view=VIEWS.includes(h)?h:'res
 addEventListener('hashchange',route);route();boot();
 
 /* ================= acceso ================= */
-const APP_V='10';
+const APP_V='11';
 // Si hay una versión nueva publicada, se recarga sola (GitHub deja la página en caché unos minutos)
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);
   if(v&&v!==APP_V&&!pending&&scrim.hidden){const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())}}catch{}}
