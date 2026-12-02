@@ -622,3 +622,44 @@ body.locked .shell{filter:blur(6px);pointer-events:none;user-select:none}
 .pc .ph .tr{position:absolute;top:14px;right:14px;display:flex;gap:6px}
 .pc .ph .tr .chip{background:var(--panel);box-shadow:0 2px 6px rgb(0 0 0/.08)}
 .pc.sold .sfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+
+/* ===== colocación y experiencia ===== */
+.tabs.vt button{display:inline-flex;align-items:center;gap:7px}
+.tabs.vt svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tb-row{display:flex;gap:10px;align-items:center;flex-wrap:nowrap}
+.btn.icon-m svg{width:18px;height:18px}
+.pnav #exp-btn svg{width:18px;height:18px}
+.demo{padding:8px 8px 8px 16px;font-size:14px}
+.demo .btn{height:36px;padding:0 14px}
+.chipsrow{max-width:100%}
+/* el botón + solo donde tiene sentido */
+body:not([data-view=resumen]):not([data-view=stock]):not([data-view=ventas]) .fab{display:none!important}
+@media(max-width:860px){
+  .top{margin-bottom:14px;min-height:48px}
+  .brand{flex-direction:row;align-items:center}
+  .brand span{display:none}
+  .brand b{font-size:26px}
+  .top-acts{gap:8px}
+  .sync{order:-1;width:auto!important;height:auto!important;padding:0!important;background:none!important;box-shadow:none!important;margin-right:4px}
+  .sync i{width:10px;height:10px}
+  .search-btn,.top-acts .m-only{width:44px!important;height:44px!important;border-radius:14px!important}
+  .fab{bottom:calc(92px + env(safe-area-inset-bottom));box-shadow:0 0 0 4px var(--bg),0 16px 30px -12px var(--acc)}
+}
+@media(max-width:600px){
+  .view-h{margin-bottom:16px;gap:12px}
+  .toolbar{gap:8px;margin-bottom:14px}
+  .toolbar .searchbox{flex:1 1 100%}
+  .toolbar .sp{display:none}
+  .tb-row{flex:1 1 100%;gap:8px}
+  .tb-row>.dd,.tb-row>.ddw,.tb-row>div:first-child:not(.tabs){flex:1;min-width:0}
+  .toolbar .tabs.vt{flex:none!important;overflow:visible}
+  .toolbar .tabs.vt button{flex:none;width:44px;padding:0;justify-content:center}
+  .tabs.vt span,.btn.icon-m span{display:none}
+  .btn.icon-m{width:52px;padding:0;flex:none}
+  .chipsrow{flex:1 1 100%!important;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+  .chipsrow::-webkit-scrollbar{display:none}
+  .chipsrow button{flex:none!important;white-space:nowrap;padding:0 14px}
+  .pnav{gap:8px}
+  .pnav #exp-btn{flex:none}
+  .demo{margin-bottom:14px}
+}

@@ -34,6 +34,8 @@ const pl=(n,a,b)=>n===1?a:b;
 /* ================= iconos ================= */
 const SV=(d,extra='')=>`<svg viewBox="0 0 24 24" ${extra}>${d}</svg>`;
 const IC={
+gridI:SV('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>'),
+listI:SV('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>'),
 chev:SV('<path d="m6 9 6 6 6-6"/>'),
 left:SV('<path d="m15 5-7 7 7 7"/>'),right:SV('<path d="m9 5 7 7-7 7"/>'),
 x:SV('<path d="M6 6l12 12M18 6 6 18"/>'),
@@ -284,7 +286,7 @@ function render(force){if(!loaded)return;closeMenu();
   $('#b-cuotas').textContent=due.length||'';$('#b-cuotas').classList.toggle('hot',over.length>0);document.title=(due.length?`(${due.length}) `:'')+'Revendo';
   if(v==='datos'&&!newView&&force!==true&&$('#db-pane'))return;
   const V={resumen:vResumen,stock:vStock,ventas:vVentas,cuotas:vCuotas,contabilidad:vConta,datos:vDatos}[v]||vResumen;
-  const el=$('#view');const y=scrollY;el.innerHTML=(phones.some(p=>p.demo)?`<div class="demo">Estás viendo datos de ejemplo. Bórralos cuando quieras empezar con los tuyos.<button class="btn sm" data-act="demo-off">Quitar ejemplo</button></div>`:'')+V();
+  document.body.dataset.view=v;const el=$('#view');const y=scrollY;el.innerHTML=(phones.some(p=>p.demo)?`<div class="demo"><span>Estás viendo <b>datos de ejemplo</b>.</span><button class="btn sm" data-act="demo-off">Quitar</button></div>`:'')+V();
   el.classList.toggle('enter',animate&&!RM);$$('#view>*,.dash>*').forEach((c,i)=>c.style.setProperty('--d',i));
   if(newView||force===true)scrollTo(0,0);else scrollTo(0,y);
   chartRO.disconnect();const fig=$('#chart');if(fig){chartAnim=chartAnim||animate;chartRO.observe(fig)}
@@ -305,10 +307,10 @@ function vResumen(){
   chartData=buckets(ui.mode,ui.anchor);
   const tabs=['week','month','year','all'].map((m,i)=>`<button data-act="mode" data-m="${m}" aria-pressed="${ui.mode===m}">${['Semana','Mes','Año','Todo'][i]}</button>`).join('');
   const nav=ui.mode==='all'?'':`<button class="btn icon sm" data-act="prev" aria-label="Periodo anterior">${IC.left}</button><span class="plabel">${plabel(ui.mode,ui.anchor)}</span><button class="btn icon sm" data-act="next" aria-label="Periodo siguiente">${IC.right}</button>${isCur(ui.mode,ui.anchor)?'':'<button class="btn sm" data-act="now">Hoy</button>'}`;
-  return`<div class="view-h"><div><h1>${h1}</h1><p>${esc(sub)}</p></div><div class="pnav"><div class="tabs" role="group" aria-label="Periodo">${tabs}</div>${nav}</div></div>
+  return`<div class="view-h"><div><h1>${h1}</h1><p>${esc(sub)}</p></div><div class="pnav"><div class="tabs" role="group" aria-label="Periodo">${tabs}</div>${nav}<button class="btn icon sm soft" id="exp-btn" data-act="export" aria-label="Exportar estadísticas" title="Exportar estadísticas">${IC.up}</button></div></div>
   <div class="dash">
     ${kpiProfit(S,P,w)}${kpiSold(S,P,w)}${kpiRev(S,P,w)}
-    <div class="side-col">${cardDonut(S)}${cardBoost(S)}${cardCuotas()}<button class="btn export" id="exp-btn" data-act="export">${IC.up}Exportar estadísticas</button></div>
+    <div class="side-col">${cardDonut(S)}${cardBoost(S)}${cardCuotas()}</div>
     <div class="card span3"><div class="card-h"><h2>Beneficio y costes</h2><div class="legend"><span><i style="background:var(--ink)"></i>Beneficio</span><span><i style="background:repeating-linear-gradient(45deg,var(--ink) 0 1.5px,transparent 1.5px 3.5px);border:1px solid var(--ink)"></i>Coste</span><span><i style="background:var(--acc)"></i>Pérdida</span></div></div><div class="fig" id="chart"><svg></svg><div class="tip" id="tip"></div></div></div>
     ${cardStockTable(st)}
   </div>`}
@@ -398,15 +400,16 @@ function salesTable(L,foot){if(!L.length)return'<div class="empty" style="paddin
   ${foot?`<tfoot><tr><td>${L.length} ${pl(L.length,'venta','ventas')}</td><td></td><td class="r n hide-m">${m2(sum(L,totalCost))}</td><td class="r n hide-m">${m2(sum(L,p=>num(p.sale.price)))}</td><td class="hide-m"></td><td class="r n hide-m">${Math.round(sum(L,dts)/L.length)} d</td><td class="r n">${s2(sum(L,profitOf))}</td></tr></tfoot>`:''}</table></div>`}
 
 /* ----- Stock ----- */
+const viewToggle=(act,cur)=>`<div class="tabs vt" role="group" aria-label="Vista"><button data-act="${act}" data-k="cards" aria-pressed="${cur==='cards'}" aria-label="Tarjetas" title="Tarjetas">${IC.gridI}<span>Tarjetas</span></button><button data-act="${act}" data-k="list" aria-pressed="${cur==='list'}" aria-label="Lista" title="Lista">${IC.listI}<span>Lista</span></button></div>`;
 function vStock(){const st=unsold();const capi=sum(st,stockValue);
   let L=st.filter(p=>ui.sf==='all'||(ui.sf==='listed'&&p.listed)||(ui.sf==='unlisted'&&!p.listed)||(ui.sf==='boost'&&nb(p)));
   L.sort(ui.ss==='old'?(a,b)=>(a.buy.date||'').localeCompare(b.buy.date||''):ui.ss==='new'?(a,b)=>(b.buy.date||'').localeCompare(a.buy.date||''):ui.ss==='cost'?(a,b)=>stockValue(b)-stockValue(a):(a,b)=>(num(b.askPrice)-stockValue(b))-(num(a.askPrice)-stockValue(a)));
   const avgD=st.length?Math.round(sum(st,daysIn)/st.length):0;
   const fl=[['all','Todos'],['unlisted','Sin publicar'],['listed','Publicados'],['boost','Destacados']].map(([k,l])=>`<button data-act="sf" data-k="${k}" aria-pressed="${ui.sf===k}">${l}</button>`).join('');
   const sortDD=dd('ss',{cls:'pillish',aria:'Ordenar',width:250,value:ui.ss,items:()=>[{value:'old',label:'Más tiempo en stock',icon:IC.clock},{value:'new',label:'Comprados hace poco',icon:IC.plus},{value:'cost',label:'Mayor inversión',icon:IC.card},{value:'gain',label:'Más beneficio esperado',icon:IC.trendUp}],visualFor:()=>'',short:i=>'Orden: '+i.label.toLowerCase(),onChange:v=>{ui.ss=v;render()}});
-  const viewDD=`<div class="tabs mono"><button data-act="sv" data-k="cards" aria-pressed="${ui.sv==='cards'}">Tarjetas</button><button data-act="sv" data-k="list" aria-pressed="${ui.sv==='list'}">Lista</button></div>`;
+  const viewDD=viewToggle('sv',ui.sv);
   return`<div class="view-h"><div><h1>${st.length} ${pl(st.length,'iPhone','iPhones')} esperando comprador</h1><p>${money0(capi)} invertidos · ${avgD} días de media en stock</p></div></div>
-  <div class="toolbar"><div class="tabs">${fl}</div><span class="sp"></span>${sortDD}${viewDD}</div>
+  <div class="toolbar tb-stock"><div class="tabs chipsrow" role="group" aria-label="Filtrar">${fl}</div><span class="sp"></span><div class="tb-row">${sortDD}${viewDD}</div></div>
   ${!L.length?`<div class="card empty">${phoneArt('iPhone 15','Rosa')}<h2>${st.length?'Nada con este filtro':'No tienes iPhones en stock'}</h2><p>${st.length?'Prueba con otro filtro.':'Cuando compres uno, añádelo para saber cuánto te cuesta y cuánto ganas.'}</p>${st.length?'':`<div class="acts"><button class="btn acc" data-act="new">${IC.plus}Añadir iPhone</button></div>`}</div>`
   :ui.sv==='list'?`<div class="card">${stockList(L)}</div>`:`<div class="grid">${L.map(stockCard).join('')}</div>`}`}
 function stockCard(p,i){const d=daysIn(p),c=stockValue(p),cu=cuotasOf(p),paid=cu.filter(x=>x.paid).length,ask=num(p.askPrice),est=ask?ask-c:null;const inc=inclLabel(p.buy.includes);
@@ -421,8 +424,8 @@ function stockList(L){return`<div class="scroll"><table class="tbl stack"><thead
 /* ----- Ventas ----- */
 function vVentas(){const S=soldAll();const years=[...new Set(S.map(p=>p.sale.date.slice(0,4)))].sort().reverse();
   const ydd=dd('year',{cls:'pillish',aria:'Año',width:200,value:ui.year,items:()=>[{value:'all',label:'Todos los años'},...years.map(y=>({value:y,label:y}))],visualFor:()=>'',onChange:v=>{ui.year=v;fillVentas()}});
-  return`<div class="view-h"><div><h1>Ventas</h1><p id="v-sub"></p></div><button class="btn" data-act="csv-sales">${IC.dl}Exportar CSV</button></div>
-  <div class="toolbar"><label class="searchbox"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" data-in="q" placeholder="Buscar modelo, color, IMEI…" value="${esc(ui.q)}" autocomplete="off"></label><span class="sp"></span>${ydd}<div class="tabs mono"><button data-act="vv" data-k="cards" aria-pressed="${ui.vv==='cards'}">Tarjetas</button><button data-act="vv" data-k="list" aria-pressed="${ui.vv==='list'}">Lista</button></div></div>
+  return`<div class="view-h"><div><h1>Ventas</h1><p id="v-sub"></p></div></div>
+  <div class="toolbar"><label class="searchbox"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" data-in="q" placeholder="Buscar modelo, color, IMEI…" value="${esc(ui.q)}" autocomplete="off"></label><span class="sp"></span><div class="tb-row">${ydd}${viewToggle('vv',ui.vv)}<button class="btn icon-m" data-act="csv-sales" aria-label="Exportar CSV" title="Exportar CSV">${IC.dl}<span>Exportar</span></button></div></div>
   <div id="v-table"></div>`}
 function fillVentas(){const q=ui.q.trim().toLowerCase();const L=soldAll().filter(p=>(ui.year==='all'||p.sale.date.startsWith(ui.year))&&(!q||[p.model,p.storage,p.color,p.imei,p.notes,p.buy.source,p.sale.channel].join(' ').toLowerCase().includes(q)));
   const t=$('#v-table');if(!t)return;L.sort((a,b)=>b.sale.date.localeCompare(a.sale.date));
@@ -457,7 +460,7 @@ function vConta(){const y=ui.lyear,R=ledger(y),T=k=>sum(R,r=>r[k]);const ys=new 
   const years=[...ys].sort((a,b)=>b-a);const cur=y===today().getFullYear(),lastM=cur?today().getMonth():11,st=unsold(),debt=sum(allCuotas().filter(c=>!c.paid),c=>c.amount);
   const ydd=dd('lyear',{cls:'pillish',aria:'Año',width:180,value:y,items:()=>years.map(v=>({value:v,label:String(v)})),visualFor:()=>'',onChange:v=>{ui.lyear=v;render()}});
   const K=(l,v,s,cls='')=>`<div class="card kpi ${cls}"><div class="l">${l}</div><div class="v"><b>${v}</b></div><div class="sub">${s}</div></div>`;
-  return`<div class="view-h"><div><h1>Cuentas de ${y}</h1><p>Beneficio, gastos y dinero que entra y sale cada mes.</p></div><div class="pnav">${ydd}<button class="btn" data-act="csv-ledger">${IC.dl}Exportar CSV</button></div></div>
+  return`<div class="view-h"><div><h1>Cuentas de ${y}</h1><p>Beneficio, gastos y dinero que entra y sale cada mes.</p></div><div class="pnav tb-row">${ydd}<button class="btn icon-m" data-act="csv-ledger" aria-label="Exportar CSV" title="Exportar CSV">${IC.dl}<span>Exportar</span></button></div></div>
   <div class="kpis">${K('Beneficio del año',signed0(T('ben')),`${T('ns')} ${pl(T('ns'),'iPhone vendido','iPhones vendidos')}`,'dk')}${K('Flujo de caja',signed0(T('flujo')),`entra ${money0(T('ing'))} · sale ${money0(T('sal'))}`,'or')}${K('Capital en stock',money0(sum(st,stockValue)),`${st.length} ${pl(st.length,'iPhone','iPhones')} sin vender`,'gr')}${K('Deuda en cuotas',money(debt),`Destacados ${y}: ${money(T('dest'))}`)}</div>
   <div class="card"><div class="scroll"><table class="tbl"><thead><tr><th>Mes</th><th class="r">Compras</th><th class="r">Ventas</th><th class="r">Ingresos</th><th class="r">Coste vendido</th><th class="r">Beneficio</th><th class="r">Destacados</th><th class="r">Salidas</th><th class="r">Flujo de caja</th></tr></thead><tbody>${R.map(r=>`<tr${cur&&r.m>lastM?' style="opacity:.4"':''}><td>${cap(MES[r.m])}</td><td class="r n">${r.nb||'—'}</td><td class="r n">${r.ns||'—'}</td><td class="r n">${m2z(r.ing)}</td><td class="r n">${m2z(r.cogs)}</td><td class="r n"><b class="${r.ben<0?'negc':r.ben>0?'pos':''}" style="font-weight:500">${s2z(r.ben)}</b></td><td class="r n">${m2z(r.dest)}</td><td class="r n">${m2z(r.sal)}</td><td class="r n ${r.flujo<0?'negc':''}">${s2z(r.flujo)}</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td class="r n">${T('nb')}</td><td class="r n">${T('ns')}</td><td class="r n">${m2(T('ing'))}</td><td class="r n">${m2(T('cogs'))}</td><td class="r n">${s2(T('ben'))}</td><td class="r n">${m2(T('dest'))}</td><td class="r n">${m2(T('sal'))}</td><td class="r n">${s2(T('flujo'))}</td></tr></tfoot></table></div></div>
   <p class="note"><b>Beneficio</b>: lo que cobras por cada venta menos todo lo que te costó ese iPhone (compra o total de cuotas, otros gastos, destacados y gastos de venta), en el mes en que lo vendes. <b>Flujo de caja</b>: el dinero que entra y sale de verdad cada mes; las cuotas cuentan en su fecha y los destacados el día que los pagas.</p>`}
@@ -804,7 +807,7 @@ function route(){const h=location.hash.slice(1);ui.view=VIEWS.includes(h)?h:'res
 addEventListener('hashchange',route);route();boot();
 
 /* ================= acceso ================= */
-const APP_V='13';
+const APP_V='14';
 // Si hay una versión nueva publicada, se recarga sola (GitHub deja la página en caché unos minutos)
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);
   if(v&&v!==APP_V&&!pending&&scrim.hidden){const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())}}catch{}}
