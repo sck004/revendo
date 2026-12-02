@@ -468,7 +468,7 @@ function drawDbSide(){const el=$('#db-side');if(!el)return;const R=DB.info?.rela
   const item=r=>`<button class="dbi" data-act="db-open" data-n="${esc(r.name)}" aria-current="${DB.tab==='table'&&DB.sel===r.name}">${r.kind==='tabla'?IDB.table:IDB.view}<span>${esc(r.name)}</span><span class="c">${r.rows.toLocaleString('es-ES')}</span></button>`;
   el.innerHTML=`<button class="dbi con" data-act="db-console" aria-current="${DB.tab==='console'}">${IDB.term}<span>Consola SQL</span></button>
   <h3>Tablas</h3>${R.filter(r=>r.kind==='tabla').map(item).join('')||'<p class="mute small">…</p>'}<h3>Vistas</h3>${R.filter(r=>r.kind==='vista').map(item).join('')}
-  <p class="note" style="margin:16px 10px 4px">Copias automáticas cada día en la carpeta <b>backups</b>.</p>`}
+  <p class="note" style="margin:16px 10px 4px">Datos en Supabase. Descarga una copia desde <b>Ajustes</b>.</p>`}
 function drawDbTabs(){const el=$('#db-tabs');if(!el)return;el.innerHTML=`<button data-act="db-console" aria-pressed="${DB.tab==='console'}">${IDB.term}Consola</button>${DB.sel?`<button data-act="db-open" data-n="${esc(DB.sel)}" aria-pressed="${DB.tab==='table'}">${IDB.table}${esc(DB.sel)}</button>`:''}`}
 function drawDbPane(){const pane=$('#db-pane');if(!pane)return;if(DB.tab==='console'){if(!DB.term)makeTerm();pane.innerHTML='';pane.append(DB.term);setPrompt();const o=$('#term-out');o.scrollTop=o.scrollHeight;if(innerWidth>600)$('#term-ta').focus({preventScroll:true})}else drawTable()}
 async function drawTable(){const pane=$('#db-pane');const n=DB.sel;pane.innerHTML=`<div class="card"><div class="loading"><div class="spin"></div>Cargando ${esc(n)}…</div></div>`;
@@ -782,7 +782,7 @@ document.addEventListener('click',async e=>{const ddb=e.target.closest('[data-dd
   case'db-sort':{const c=el.dataset.c;if(DB.order===c)DB.dir=DB.dir==='asc'?'desc':'asc';else{DB.order=c;DB.dir='asc'}DB.page=0;drawTable();break}
   case'db-page':DB.page=Math.max(0,DB.page+(+el.dataset.k));drawTable();break;
   case'db-query-table':DB.tab='console';drawDbSide();drawDbTabs();drawDbPane();$('#term-ta').value=`SELECT * FROM ${el.dataset.n} LIMIT 100;`;autosize();runInput();break;
-  case'db-mode':{const w=el.dataset.k==='rw';if(w&&!DB.write){if(!await ask('Permitir cambios en la base de datos','Con este modo, las consultas de la consola <b>modifican o borran datos de verdad</b>. Hay una copia automática cada día en la carpeta backups, pero desde aquí no se puede deshacer.<br><br>Para el día a día es mejor usar las pantallas de Revendo: la consola es para consultas y arreglos puntuales.','Permitir cambios',true))break}
+  case'db-mode':{const w=el.dataset.k==='rw';if(w&&!DB.write){if(!await ask('Permitir cambios en la base de datos','Con este modo, las consultas de la consola <b>modifican o borran datos de verdad</b>. Desde aquí no se puede deshacer, así que si vas a tocar algo importante descarga antes una copia en <b>Ajustes</b>.<br><br>Para el día a día es mejor usar las pantallas de Revendo: la consola es para consultas y arreglos puntuales.','Permitir cambios',true))break}
     DB.write=w;$$('#db-mode button').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.k==='rw')===w));setPrompt();if(DB.term)tprint(w?'Modo «Permitir cambios» activado: las consultas modifican los datos.':'Modo solo lectura activado.','info');break}
   case'demo-on':demoOnF();break;case'demo-off':closeModal();demoOffF();break}});
 document.addEventListener('input',e=>{if(e.target.dataset?.in==='q'){ui.q=e.target.value;fillVentas()}});
