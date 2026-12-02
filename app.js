@@ -130,9 +130,9 @@ const sw=(model,color)=>`<span class="sw" style="background:${colorHex(model,col
 
 /* ================= datos ================= */
 let phones=[];let settings={months:3,boosts:[]};let loaded=false;
-const ui={view:'resumen',mode:'month',anchor:today(),q:'',year:'all',lyear:today().getFullYear(),sf:'all',ss:'old',sv:'cards',donut:'profit'};
-try{const s=JSON.parse(localStorage.getItem('revendo-ui')||'{}');if(s.sv)ui.sv=s.sv;if(s.mode)ui.mode=s.mode;if(s.donut)ui.donut=s.donut}catch{}
-const saveUI=()=>{try{localStorage.setItem('revendo-ui',JSON.stringify({sv:ui.sv,mode:ui.mode,donut:ui.donut}))}catch{}};
+const ui={view:'resumen',mode:'month',anchor:today(),q:'',year:'all',lyear:today().getFullYear(),sf:'all',ss:'old',sv:'cards',vv:'cards',donut:'profit'};
+try{const s=JSON.parse(localStorage.getItem('revendo-ui')||'{}');if(s.sv)ui.sv=s.sv;if(s.vv)ui.vv=s.vv;if(s.mode)ui.mode=s.mode;if(s.donut)ui.donut=s.donut}catch{}
+const saveUI=()=>{try{localStorage.setItem('revendo-ui',JSON.stringify({sv:ui.sv,vv:ui.vv,mode:ui.mode,donut:ui.donut}))}catch{}};
 const buyCost=p=>p.buy?.method==='fin'?num(p.buy.total||p.buy.price):num(p.buy?.price);
 const boostCost=p=>sum(p.boosts||[],b=>num(b.cost));
 const totalCost=p=>buyCost(p)+num(p.extra)+boostCost(p)+(p.sale?num(p.sale.fees):0);
@@ -422,10 +422,20 @@ function stockList(L){return`<div class="scroll"><table class="tbl stack"><thead
 function vVentas(){const S=soldAll();const years=[...new Set(S.map(p=>p.sale.date.slice(0,4)))].sort().reverse();
   const ydd=dd('year',{cls:'pillish',aria:'Año',width:200,value:ui.year,items:()=>[{value:'all',label:'Todos los años'},...years.map(y=>({value:y,label:y}))],visualFor:()=>'',onChange:v=>{ui.year=v;fillVentas()}});
   return`<div class="view-h"><div><h1>Ventas</h1><p id="v-sub"></p></div><button class="btn" data-act="csv-sales">${IC.dl}Exportar CSV</button></div>
-  <div class="toolbar"><label class="searchbox"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" data-in="q" placeholder="Buscar modelo, color, IMEI…" value="${esc(ui.q)}" autocomplete="off"></label>${ydd}</div>
-  <div class="card" id="v-table"></div>`}
+  <div class="toolbar"><label class="searchbox"><svg viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" data-in="q" placeholder="Buscar modelo, color, IMEI…" value="${esc(ui.q)}" autocomplete="off"></label><span class="sp"></span>${ydd}<div class="tabs mono"><button data-act="vv" data-k="cards" aria-pressed="${ui.vv==='cards'}">Tarjetas</button><button data-act="vv" data-k="list" aria-pressed="${ui.vv==='list'}">Lista</button></div></div>
+  <div id="v-table"></div>`}
 function fillVentas(){const q=ui.q.trim().toLowerCase();const L=soldAll().filter(p=>(ui.year==='all'||p.sale.date.startsWith(ui.year))&&(!q||[p.model,p.storage,p.color,p.imei,p.notes,p.buy.source,p.sale.channel].join(' ').toLowerCase().includes(q)));
-  const t=$('#v-table');if(!t)return;t.innerHTML=salesTable(L,true);$('#v-sub').textContent=`${L.length} ${pl(L.length,'venta','ventas')} · ${signed(sum(L,profitOf))} de beneficio`}
+  const t=$('#v-table');if(!t)return;L.sort((a,b)=>b.sale.date.localeCompare(a.sale.date));
+  t.innerHTML=!L.length?`<div class="card empty">${phoneArt('iPhone 15','Rosa')}<h2>${soldAll().length?'Nada con esta búsqueda':'Aún no has vendido ningún iPhone'}</h2><p>${soldAll().length?'Prueba con otra búsqueda o con otro año.':'Cuando marques uno como vendido, aparecerá aquí con su beneficio.'}</p></div>`
+    :ui.vv==='list'?`<div class="card">${salesTable(L,true)}</div>`:`<div class="grid">${L.map(soldCard).join('')}</div>`;$('#v-sub').textContent=`${L.length} ${pl(L.length,'venta','ventas')} · ${signed(sum(L,profitOf))} de beneficio`}
+
+function soldCard(p,i){const d=Math.max(0,daysBetween(parse(p.buy.date),parse(p.sale.date))),c=totalCost(p),pr=profitOf(p),sold=num(p.sale.price);
+  const roi=c>0?Math.round(pr/c*100):null,inc=inclLabel(p.sale.includes);
+  return`<article class="pc sold" style="--i:${i}"><button class="ph" data-act="edit" data-id="${esc(p.id)}" aria-label="Ver ${esc(label(p))}">${phoneArt(p.model,p.color)}<span class="tl"><span class="chip pos">${IC.check}Vendido ${esc(fmtD(p.sale.date))}</span></span><span class="tr"><span class="chip">${IC.clock}${d} ${pl(d,'día','días')}</span></span></button>
+  <div class="body"><div><h3>${esc(label(p))}</h3><div class="meta">${esc([p.color,p.grade,p.battery?p.battery+' % batería':''].filter(Boolean).join(' · '))||'&nbsp;'}</div></div>
+  <div class="chips">${p.buy.method==='fin'?`<span class="chip warn">${IC.card}Financiado</span>`:'<span class="chip">De golpe</span>'}${nb(p)?`<span class="chip acc">${IC.bolt}${nb(p)}</span>`:''}${p.sale.channel?`<span class="chip">${esc(p.sale.channel)}</span>`:''}${inc.length?`<span class="chip">Con ${esc(inc.join(', ').toLowerCase())}</span>`:''}</div>
+  <div class="money"><div><span>Coste</span><b>${money0(c)}</b></div><div><span>Venta</span><b>${money0(sold)}</b></div><div><span>Beneficio</span><b class="${pr<0?'negc':'pos'}">${signed0(pr)}</b></div></div>
+  <div class="sfoot"><span>Comprado ${esc(fmtD(p.buy.date))}${p.buy.source?' · '+esc(p.buy.source):''}</span>${roi===null?'':`<span class="chip ${pr<0?'neg':'pos'}">${roi>0?'+':''}${roi} %</span>`}</div></div></article>`}
 
 /* ----- Cuotas ----- */
 function vCuotas(){const all=allCuotas().sort((a,b)=>a.date.localeCompare(b.date));const un=all.filter(c=>!c.paid),pd=all.filter(c=>c.paid).reverse();const t=today();
@@ -772,7 +782,7 @@ document.addEventListener('click',async e=>{const ddb=e.target.closest('[data-dd
   case'more':if(p)moreMenu(el,p);break;case'close':closeModal();break;case'settings':openSettings();break;case'palette':openPalette();break;case'theme':toggleTheme(e);break;case'export':exportMenu(el);break;
   case'mode':ui.mode=el.dataset.m;ui.anchor=today();chartAnim=true;saveUI();render('soft');break;
   case'prev':ui.anchor=shift(ui.mode,ui.anchor,-1);chartAnim=true;render('soft');break;case'next':ui.anchor=shift(ui.mode,ui.anchor,1);chartAnim=true;render('soft');break;case'now':ui.anchor=today();chartAnim=true;render('soft');break;
-  case'donut':ui.donut=el.dataset.k;saveUI();render('soft');break;case'sf':ui.sf=el.dataset.k;render();break;case'sv':ui.sv=el.dataset.k;saveUI();render();break;
+  case'donut':ui.donut=el.dataset.k;saveUI();render('soft');break;case'sf':ui.sf=el.dataset.k;render();break;case'sv':ui.sv=el.dataset.k;saveUI();render();break;case'vv':ui.vv=el.dataset.k;saveUI();$$('[data-act=vv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===ui.vv));fillVentas();break;
   case'pay':if(p){const before=JSON.parse(JSON.stringify(p)),n=JSON.parse(JSON.stringify(p)),i=+el.dataset.i;n.buy.paid=cuotasOf(n).map(x=>x.paid);n.buy.paid[i]=!n.buy.paid[i];save(n);toast(n.buy.paid[i]?`Cuota ${i+1} pagada`:`Cuota ${i+1} pendiente`,{undo:()=>save(before)})}break;
   case'del':if(draft){const d=byId(draft.id)||draft;closeModal();setTimeout(()=>delPhone(d),RM?0:320)}break;
   case'unsell':if(draft){const d=JSON.parse(JSON.stringify(byId(draft.id)||draft));closeModal();const n={...d};delete n.sale;save(n);toast('Venta deshecha: vuelve al stock',{undo:()=>save(d)})}break;
@@ -794,7 +804,7 @@ function route(){const h=location.hash.slice(1);ui.view=VIEWS.includes(h)?h:'res
 addEventListener('hashchange',route);route();boot();
 
 /* ================= acceso ================= */
-const APP_V='12';
+const APP_V='13';
 // Si hay una versión nueva publicada, se recarga sola (GitHub deja la página en caché unos minutos)
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);
   if(v&&v!==APP_V&&!pending&&scrim.hidden){const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())}}catch{}}

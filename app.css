@@ -617,3 +617,8 @@ body.locked .shell{filter:blur(6px);pointer-events:none;user-select:none}
 .mcode{font:500 24px/1 "JetBrains Mono",monospace!important;letter-spacing:.4em;text-align:center}
 .lalt{background:none;border:0;color:var(--mute);font:inherit;font-size:14px;cursor:pointer;padding:4px;align-self:center}
 .lalt:hover{color:var(--ink)}
+
+/* tarjetas de vendidos */
+.pc .ph .tr{position:absolute;top:14px;right:14px;display:flex;gap:6px}
+.pc .ph .tr .chip{background:var(--panel);box-shadow:0 2px 6px rgb(0 0 0/.08)}
+.pc.sold .sfoot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
