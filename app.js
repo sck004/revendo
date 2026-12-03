@@ -184,10 +184,13 @@ function buckets(mode,a){const r=range(mode,a),out=[],t=today();
 /* ================= API (Supabase) ================= */
 const AUTH={ok:false,email:''};
 const SB_URL='https://ckfswopnqcimvpukhddh.supabase.co',SB_KEY='sb_publishable_WJgUYHYA-SZ4R8k7hMn7wQ_fTJh0XIi';
-const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'revendo-auth'}});
+const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'revendo-auth',
+  lock:async(_name,_timeout,fn)=>await fn()}});
+// Ninguna espera puede quedarse colgada: como mucho unos segundos
+const TO=(p,ms=12000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(Object.assign(new Error('Sin conexión'),{timeout:true})),ms))]);
 const syncTxt={loading:'Conectando…',ok:'En la nube',saving:'Guardando…',err:'Sin conexión'};
 function setSync(s){const el=$('#sync');el.dataset.s=s==='saving'?'loading':s;el.querySelector('span').textContent=syncTxt[s]||s;el.title=s==='err'?'No hay conexión con la nube. Revisa tu internet.':'Datos guardados en la nube (Supabase)'}
-async function rpc(fn,args){let r;try{r=await sb.rpc(fn,args)}catch(x){const e=new Error('Sin conexión');e.status=0;throw e}
+async function rpc(fn,args){let r;try{r=await TO(sb.rpc(fn,args),20000)}catch(x){const e=new Error('Sin conexión');e.status=0;throw e}
   const{data,error}=r;if(error){const net=!error.code&&/fetch|network|load failed/i.test(error.message||'');const e=new Error(net?'Sin conexión':(error.message||'Error'));
     e.status=net?0:/^(22|23|P0|25)/.test(error.code||'')?400:error.code==='42501'?403:/JWT|PGRST30/.test((error.code||'')+error.message)?401:500;e.code=error.code;e.detail=error.details;e.hint=error.hint;
     if(e.status===401||e.status===403)authLost();throw e}return data}
@@ -861,35 +864,41 @@ function route(){const h=location.hash.slice(1);ui.view=VIEWS.includes(h)?h:'res
 addEventListener('hashchange',route);route();boot();
 
 /* ================= acceso ================= */
-const APP_V='22';
+const APP_V='23';
 // Si hay una versión nueva publicada, se recarga sola (GitHub deja la página en caché unos minutos)
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);
-  if(v&&v!==APP_V&&!pending&&scrim.hidden){const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())}}catch{}}
+  if(v&&v!==APP_V&&!pending&&scrim.hidden){let tried='';try{tried=sessionStorage.getItem('revendo-upd')||''}catch{}if(tried===v)return;try{sessionStorage.setItem('revendo-upd',v)}catch{}
+    const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())}}catch{}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});setInterval(checkUpdate,15*60*1000);
-async function boot(){checkUpdate();setSync('loading');let ses=null;try{ses=(await sb.auth.getSession()).data.session}catch{}
+async function boot(){checkUpdate();setSync('loading');let ses=null;try{ses=(await TO(sb.auth.getSession(),8000)).data.session}catch{}
   if(ses)return afterPassword(ses);showLogin()}
 // Tras la contraseña: comprueba que es la cuenta dueña y pide el código de verificación en dos pasos
 async function afterPassword(ses,msg){AUTH.email=ses?.user?.email||'';
   let st=null;try{const r=await withTimeout(sb.rpc('revendo_status'),8000);if(!r.error)st=r.data}catch{}
   if(st&&!(st.is_owner_user??st.is_owner)){await sb.auth.signOut().catch(()=>{});return showLogin('Esta cuenta no tiene acceso a Revendo')}
-  let aal=null;try{aal=(await sb.auth.mfa.getAuthenticatorAssuranceLevel()).data}catch{}
+  let aal=null;try{aal=(await TO(sb.auth.mfa.getAuthenticatorAssuranceLevel(),8000)).data}catch{}
   if(aal?.currentLevel==='aal2'){AUTH.ok=true;return start()}
-  let fs=null;try{fs=(await sb.auth.mfa.listFactors()).data}catch{}
+  let fs=null;try{fs=(await TO(sb.auth.mfa.listFactors(),8000)).data}catch{}
+  if(!fs&&!aal){return drawOffline(ses)}
   const ok=(fs?.totp||[]).find(f=>f.status==='verified');
   if(ok)return drawMfa('verify',{factorId:ok.id,msg});
   for(const f of(fs?.all||[]))if(f.status!=='verified')await sb.auth.mfa.unenroll({factorId:f.id}).catch(()=>{});
   return drawMfa('enroll',{msg})}
+// Si no hay forma de comprobar la sesión (sin internet o el servidor no responde), se dice claramente y se puede reintentar
+function drawOffline(ses){document.body.classList.add('locked');setSync('err');$('#login')?.remove();const el=document.createElement('div');el.id='login';el.className='login';
+  el.innerHTML=`<div class="lcard"><div class="lhead"><span class="logo"><svg viewBox="0 0 32 32"><rect x="9" y="5" width="14" height="22" rx="4" fill="#fff"/><rect x="11.5" y="7.5" width="5.5" height="5.5" rx="1.8" fill="#FF3B00"/></svg></span><div><h1>Sin conexión</h1><p>No se ha podido conectar con tus datos. Revisa el internet y vuelve a intentarlo.</p></div></div><button class="btn pri" id="off-retry">Reintentar</button><button class="lalt" id="off-out">Cerrar sesión</button></div>`;
+  document.body.append(el);$('#off-retry').onclick=()=>{el.remove();boot()};$('#off-out').onclick=logout}
 function start(){$('#login')?.remove();document.body.classList.remove('locked');reload()}
 let lostOnce=false;
 async function authLost(){if(lostOnce||!AUTH.ok)return;lostOnce=true;AUTH.ok=false;const ses=(await sb.auth.getSession()).data.session;
   if(ses)await afterPassword(ses,'Por seguridad, vuelve a poner el código.');else showLogin('Tu sesión ha caducado. Vuelve a entrar.');lostOnce=false}
-async function logout(){await sb.auth.signOut().catch(()=>{});AUTH.ok=false;phones=[];settings={months:3,boosts:[]};loaded=false;render();showLogin()}
+async function logout(){await TO(sb.auth.signOut(),5000).catch(()=>{});try{localStorage.removeItem('revendo-auth')}catch{}AUTH.ok=false;phones=[];settings={months:3,boosts:[]};loaded=false;render();showLogin()}
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 async function drawMfa(mode,o={}){document.body.classList.add('locked');setSync('loading');$('#login')?.remove();
   const el=document.createElement('div');el.id='login';el.className='login';document.body.append(el);
   let factorId=o.factorId,qr='',secret='',uri='';
   if(mode==='enroll'){el.innerHTML='<div class="lcard"><p class="mute">Preparando…</p></div>';
-    const r=await sb.auth.mfa.enroll({factorType:'totp',friendlyName:'Revendo '+new Date().toISOString().slice(0,16),issuer:'Revendo'});
+    const r=await TO(sb.auth.mfa.enroll({factorType:'totp',friendlyName:'Revendo '+new Date().toISOString().slice(0,16),issuer:'Revendo'})).catch(e=>({error:e}));
     if(r.error){el.innerHTML=`<div class="lcard"><p class="lerr">No se pudo preparar la verificación: ${esc(r.error.message)}</p><button class="btn soft" id="m-out">Cerrar sesión</button></div>`;$('#m-out').onclick=logout;return}
     factorId=r.data.id;qr=r.data.totp.qr_code;secret=r.data.totp.secret;uri=r.data.totp.uri}
   const head=`<div class="lhead"><span class="logo shield">${'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>'}</span><div><h1>${mode==='enroll'?'Protege tu cuenta':'Código de verificación'}</h1><p>${mode==='enroll'?'Verificación en dos pasos: además de la contraseña, un código que cambia cada 30 segundos':'Abre Contraseñas (o tu app de autenticación) y escribe el código de Revendo'}</p></div></div>`;
@@ -911,7 +920,7 @@ async function drawMfa(mode,o={}){document.body.classList.add('locked');setSync(
   el.querySelector('form').onsubmit=async e=>{e.preventDefault();const c=code.value.trim(),btn=$('#m-go');err('');
     if(!/^\d{6}$/.test(c))return err('Escribe las 6 cifras del código');
     btn.disabled=true;btn.textContent='Comprobando…';
-    const r=await sb.auth.mfa.challengeAndVerify({factorId,code:c});
+    const r=await TO(sb.auth.mfa.challengeAndVerify({factorId,code:c})).catch(e=>({error:e}));
     if(r.error){btn.disabled=false;btn.textContent=mode==='enroll'?'Activar y entrar':'Entrar';code.value='';code.focus();
       const m=r.error.message||'';return err(/invalid|expired|incorrect/i.test(m)?'Código incorrecto o caducado. Prueba con el siguiente.':/rate|too many/i.test(m)?'Demasiados intentos. Espera un momento.':/fetch|network|load failed/i.test(m)?'No hay conexión a internet':m)}
     AUTH.ok=true;el.classList.add('out');setTimeout(start,250);if(mode==='enroll')toast('Verificación en dos pasos activada')}}
@@ -934,8 +943,8 @@ function drawLogin(msg,create){$('#login')?.remove();
     if(!/^\S+@\S+\.\S+$/.test(mail))return err('Escribe un email válido');if(pass.length<8)return err('La contraseña debe tener al menos 8 caracteres');
     if(create&&pass!==$('#l-pass2').value)return err('Las contraseñas no coinciden');
     btn.disabled=true;btn.textContent=create?'Creando…':'Entrando…';
-    try{if(create){const r=await sb.auth.signUp({email:mail,password:pass});if(r.error)throw r.error}
-      const r=await sb.auth.signInWithPassword({email:mail,password:pass});if(r.error)throw r.error;
+    try{if(create){const r=await TO(sb.auth.signUp({email:mail,password:pass}));if(r.error)throw r.error}
+      const r=await TO(sb.auth.signInWithPassword({email:mail,password:pass}));if(r.error)throw r.error;
       try{localStorage.setItem('revendo-has-owner','1')}catch{}await afterPassword(r.data.session)}
     catch(x){const m=String(x?.message||x);btn.disabled=false;btn.textContent=create?'Crear cuenta':'Entrar';
       err(/Invalid login/i.test(m)?'Email o contraseña incorrectos':/already registered|ya tiene dueño|Database error saving/i.test(m)?'Ya existe una cuenta en Revendo. Entra con ella.':/fetch|network|load failed/i.test(m)?'No hay conexión a internet':/rate limit/i.test(m)?'Demasiados intentos. Espera un momento.':m)}}}
