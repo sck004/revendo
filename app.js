@@ -298,8 +298,9 @@ function render(force){if(!loaded)return;closeMenu();
   chartRO.disconnect();const fig=$('#chart');if(fig){chartAnim=chartAnim||animate;chartRO.observe(fig)}
   if(v==='ventas')fillVentas();if(v==='datos')mountDatos();if(animate)countUp()}
 function countUp(){if(RM)return;$$('[data-count]').forEach(el=>{const to=Number(el.dataset.count)||0,fmt=el.dataset.fmt;const t0=performance.now(),d=900;
-  // durante la animación cuenta en euros enteros; al terminar, la cifra exacta
-  const fr=x=>fmt==='int'?String(Math.round(x)):fmt==='signed'?signedR(x):moneyR(x),f=x=>fmt==='int'?String(Math.round(x)):fmt==='signed'?signed(x):money(x);
+  // cuenta hacia arriba sin pasarse nunca: con céntimos si la cifra los tiene, y termina en la cifra exacta
+  const cents=!Number.isInteger(r2(to)),tr=x=>cents?Math.trunc(x*100)/100:Math.trunc(x),fx=x=>{const v=tr(x),a=Math.abs(v),m=(cents?F2:F0).format(a);return fmt==='signed'?(v>0?'+':v<0?'−':'')+m:m},
+    fr=x=>fmt==='int'?String(Math.trunc(x)):fx(x),f=x=>fmt==='int'?String(Math.round(x)):fmt==='signed'?signed(x):money(x);
   const step=now=>{const k=Math.min(1,(now-t0)/d),e=1-Math.pow(1-k,4);el.textContent=fr(to*e);if(k<1)requestAnimationFrame(step);else el.textContent=f(to)};requestAnimationFrame(step)})}
 function deltaHTML(a,b,w,inv){if(b===null||b===undefined)return'';if(!b&&!a)return'';if(!b)return`<span class="delta up">${IC.trendUp}nuevo</span>`;const p=Math.round((a-b)/Math.abs(b)*100);const up=p>=0;return`<span class="delta ${up!==!!inv?'up':'dn'}">${up?IC.trendUp:IC.trendDn}${p>=0?'+':''}${p}%</span>`}
 
@@ -866,7 +867,7 @@ function route(){const h=location.hash.slice(1);ui.view=VIEWS.includes(h)?h:'res
 addEventListener('hashchange',route);route();boot();
 
 /* ================= acceso ================= */
-const APP_V='25';
+const APP_V='26';
 // Si hay una versión nueva publicada, se recarga sola (GitHub deja la página en caché unos minutos)
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);
   if(v&&v!==APP_V&&!pending&&scrim.hidden){let tried='';try{tried=sessionStorage.getItem('revendo-upd')||''}catch{}if(tried===v)return;try{sessionStorage.setItem('revendo-upd',v)}catch{}
