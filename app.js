@@ -6,7 +6,9 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const NF=o=>{try{return new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',useGrouping:'always',...o})}catch{return new Intl.NumberFormat('es-ES',{style:'currency',currency:'EUR',...o})}};
 const F0=NF({maximumFractionDigits:0}),F2=NF({minimumFractionDigits:2,maximumFractionDigits:2});
-const num=v=>{const n=typeof v==='string'?parseFloat(v.replace(/\./g,'').replace(',','.')):Number(v);return Number.isFinite(n)?n:0};
+// Lee importes escritos a la española («1.234,56») y también con punto decimal («139.75»)
+const num=v=>{if(typeof v!=='string'){const n=Number(v);return Number.isFinite(n)?n:0}let t=v.trim().replace(/\s|€/g,'');
+  if(t.includes(','))t=t.replace(/\./g,'').replace(',','.');else if(!/^[+-]?\d+\.\d{1,2}$/.test(t))t=t.replace(/\./g,'');const n=parseFloat(t);return Number.isFinite(n)?n:0};
 const numIn=v=>{if(typeof v!=='string')return num(v);v=v.trim();if(/,/.test(v))return num(v);const n=parseFloat(v);return Number.isFinite(n)?n:0};
 const r2=n=>Math.round(n*100)/100;
 const money=n=>{n=r2(num(n));return(Number.isInteger(n)?F0:F2).format(n)};
@@ -295,7 +297,7 @@ function render(force){if(!loaded)return;closeMenu();
   if(newView||force===true)scrollTo(0,0);else scrollTo(0,y);
   chartRO.disconnect();const fig=$('#chart');if(fig){chartAnim=chartAnim||animate;chartRO.observe(fig)}
   if(v==='ventas')fillVentas();if(v==='datos')mountDatos();if(animate)countUp()}
-function countUp(){if(RM)return;$$('[data-count]').forEach(el=>{const to=num(el.dataset.count),fmt=el.dataset.fmt;const t0=performance.now(),d=900;
+function countUp(){if(RM)return;$$('[data-count]').forEach(el=>{const to=Number(el.dataset.count)||0,fmt=el.dataset.fmt;const t0=performance.now(),d=900;
   // durante la animación cuenta en euros enteros; al terminar, la cifra exacta
   const fr=x=>fmt==='int'?String(Math.round(x)):fmt==='signed'?signedR(x):moneyR(x),f=x=>fmt==='int'?String(Math.round(x)):fmt==='signed'?signed(x):money(x);
   const step=now=>{const k=Math.min(1,(now-t0)/d),e=1-Math.pow(1-k,4);el.textContent=fr(to*e);if(k<1)requestAnimationFrame(step);else el.textContent=f(to)};requestAnimationFrame(step)})}
@@ -864,7 +866,7 @@ function route(){const h=location.hash.slice(1);ui.view=VIEWS.includes(h)?h:'res
 addEventListener('hashchange',route);route();boot();
 
 /* ================= acceso ================= */
-const APP_V='23';
+const APP_V='24';
 // Si hay una versión nueva publicada, se recarga sola (GitHub deja la página en caché unos minutos)
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);
   if(v&&v!==APP_V&&!pending&&scrim.hidden){let tried='';try{tried=sessionStorage.getItem('revendo-upd')||''}catch{}if(tried===v)return;try{sessionStorage.setItem('revendo-upd',v)}catch{}
