@@ -866,12 +866,12 @@ function route(){const h=location.hash.slice(1);ui.view=VIEWS.includes(h)?h:'res
 addEventListener('hashchange',route);route();boot();
 
 /* ================= acceso ================= */
-const APP_V='24';
+const APP_V='25';
 // Si hay una versión nueva publicada, se recarga sola (GitHub deja la página en caché unos minutos)
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);
   if(v&&v!==APP_V&&!pending&&scrim.hidden){let tried='';try{tried=sessionStorage.getItem('revendo-upd')||''}catch{}if(tried===v)return;try{sessionStorage.setItem('revendo-upd',v)}catch{}
     const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())}}catch{}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});setInterval(checkUpdate,15*60*1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});addEventListener('focus',checkUpdate);addEventListener('pageshow',checkUpdate);setInterval(checkUpdate,5*60*1000);
 async function boot(){checkUpdate();setSync('loading');let ses=null;try{ses=(await TO(sb.auth.getSession(),8000)).data.session}catch{}
   if(ses)return afterPassword(ses);showLogin()}
 // Tras la contraseña: comprueba que es la cuenta dueña y pide el código de verificación en dos pasos
