@@ -749,3 +749,6 @@ input[type=date].in::-webkit-datetime-edit{padding:0}
   .presets button:hover{border-color:var(--line);color:inherit}
   .search-btn:hover{color:var(--mute)}
 }
+
+/* móvil: el botón de exportar va en la misma fila que Semana/Mes/Año/Todo */
+@media(max-width:600px){.pnav{flex-wrap:wrap}.pnav .tabs{flex:1 1 calc(100% - 60px)!important;min-width:0}.pnav #exp-btn{order:1;height:50px;width:50px;border-radius:16px}.pnav .tabs~.btn:not(#exp-btn),.pnav .plabel{order:2}}

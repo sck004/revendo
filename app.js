@@ -10,10 +10,11 @@ const num=v=>{const n=typeof v==='string'?parseFloat(v.replace(/\./g,'').replace
 const numIn=v=>{if(typeof v!=='string')return num(v);v=v.trim();if(/,/.test(v))return num(v);const n=parseFloat(v);return Number.isFinite(n)?n:0};
 const r2=n=>Math.round(n*100)/100;
 const money=n=>{n=r2(num(n));return(Number.isInteger(n)?F0:F2).format(n)};
-const money0=n=>F0.format(Math.round(num(n)));
+// Importes exactos: sin decimales si son euros redondos, con céntimos si no (nunca se redondea)
+const money0=n=>money(n),moneyR=n=>F0.format(Math.round(num(n)));
 const m2=n=>F2.format(r2(num(n)));const s2=n=>(n>0.004?'+':n<-0.004?'−':'')+m2(Math.abs(n));const m2z=n=>Math.abs(num(n))<0.005?'—':m2(n);const s2z=n=>Math.abs(num(n))<0.005?'—':s2(n);
 const signed=n=>(n>0.004?'+':n<-0.004?'−':'')+money(Math.abs(n));
-const signed0=n=>(n>0.5?'+':n<-0.5?'−':'')+money0(Math.abs(n));
+const signed0=n=>signed(n),signedR=n=>(n>0.5?'+':n<-0.5?'−':'')+moneyR(Math.abs(n));
 const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -292,8 +293,9 @@ function render(force){if(!loaded)return;closeMenu();
   chartRO.disconnect();const fig=$('#chart');if(fig){chartAnim=chartAnim||animate;chartRO.observe(fig)}
   if(v==='ventas')fillVentas();if(v==='datos')mountDatos();if(animate)countUp()}
 function countUp(){if(RM)return;$$('[data-count]').forEach(el=>{const to=num(el.dataset.count),fmt=el.dataset.fmt;const t0=performance.now(),d=900;
-  const f=x=>fmt==='int'?String(Math.round(x)):fmt==='signed'?signed0(x):money0(x);
-  const step=now=>{const k=Math.min(1,(now-t0)/d),e=1-Math.pow(1-k,4);el.textContent=f(to*e);if(k<1)requestAnimationFrame(step);else el.textContent=f(to)};requestAnimationFrame(step)})}
+  // durante la animación cuenta en euros enteros; al terminar, la cifra exacta
+  const fr=x=>fmt==='int'?String(Math.round(x)):fmt==='signed'?signedR(x):moneyR(x),f=x=>fmt==='int'?String(Math.round(x)):fmt==='signed'?signed(x):money(x);
+  const step=now=>{const k=Math.min(1,(now-t0)/d),e=1-Math.pow(1-k,4);el.textContent=fr(to*e);if(k<1)requestAnimationFrame(step);else el.textContent=f(to)};requestAnimationFrame(step)})}
 function deltaHTML(a,b,w,inv){if(b===null||b===undefined)return'';if(!b&&!a)return'';if(!b)return`<span class="delta up">${IC.trendUp}nuevo</span>`;const p=Math.round((a-b)/Math.abs(b)*100);const up=p>=0;return`<span class="delta ${up!==!!inv?'up':'dn'}">${up?IC.trendUp:IC.trendDn}${p>=0?'+':''}${p}%</span>`}
 
 /* ----- Resumen ----- */
@@ -323,14 +325,14 @@ function kpiProfit(S,P,w){const B=chartData,n=B.length;const curI=B.findIndex(b=
   const L=ui.mode==='month'?[0,Math.round(n*.25),Math.round(n*.5),Math.round(n*.75),n-1]:ui.mode==='year'?[0,3,6,9,11]:ui.mode==='week'?[0,2,4,6]:[0,Math.round((n-1)/3),Math.round((n-1)*2/3),n-1];
   const labs=[...new Set(L)].map(i=>`<span>${esc(ui.mode==='month'?B[i].lab+' '+MES3[B[i].s.getMonth()]:B[i].lab)}</span>`).join('');
   const al=xc<20?' al':xc>80?' ar':'';
-  return`<div class="card kpi dk"><div class="l">Beneficio neto</div><div class="v"><b data-count="${Math.round(S.profit)}" data-fmt="signed">${signed0(S.profit)}</b>${P?deltaHTML(S.profit,P.profit,w):''}</div><div class="sub">${P?`${signed0(P.profit)} ${esc(w)}`:'Desde tu primera venta'}</div>
+  return`<div class="card kpi dk"><div class="l">Beneficio neto</div><div class="v"><b data-count="${r2(S.profit)}" data-fmt="signed">${signed0(S.profit)}</b>${P?deltaHTML(S.profit,P.profit,w):''}</div><div class="sub">${P?`${signed0(P.profit)} ${esc(w)}`:'Desde tu primera venta'}</div>
   <div class="vis"><div class="spark"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><defs><linearGradient id="sga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${area}" fill="url(#sga)"/>${xc<99?`<line class="dl" x1="${xc}" x2="100" y1="${yc}" y2="${yc}" vector-effect="non-scaling-stroke"/>`:''}<path class="ln" d="${d}" vector-effect="non-scaling-stroke"/></svg><span class="vl" style="left:${xc}%;top:${yc}%"></span><span class="mk" style="left:${xc}%;top:${yc}%"></span><span class="pill${al}" style="left:${xc}%;top:${yc}%">${esc(signed0(pts[pts.length-1]??0))}</span></div><div class="axis">${labs}</div></div></div>`}
 function kpiSold(S,P,w){const c=S.L.filter(p=>p.buy.method!=='fin').length,f=S.n-c;const pc=S.n?Math.round(c/S.n*100):50,pf=100-pc;
   return`<div class="card kpi or"><div class="l">iPhones vendidos</div><div class="v"><b data-count="${S.n}" data-fmt="int">${S.n}</b>${P?deltaHTML(S.n,P.n,w):''}</div><div class="sub">${P?`${P.n} ${esc(w)}`:`${unsold().length} en stock ahora`}</div>
   <div class="vis"><div class="split"><div class="a" style="flex:${Math.max(pc,18)}">${S.n?pc:'—'}<small>${S.n?'%':''}</small></div><div class="b" style="flex:${Math.max(pf,18)}">${S.n?pf:'—'}<small>${S.n?'%':''}</small></div></div><div class="split-l"><span><i></i>De golpe</span><span><i></i>Financiados</span></div></div></div>`}
 function kpiRev(S,P,w){const v=[0,0,0,0,0,0,0];S.L.forEach(p=>{const d=parse(p.sale.date);v[(d.getDay()+6)%7]+=num(p.sale.price)});const mx=Math.max(...v);const best=mx?v.indexOf(mx):-1;
   const cols=v.map((x,i)=>{const f=mx?Math.round(x/mx*8):0;return`<div class="col${i===best?' best':''}">${Array.from({length:8},(_,j)=>`<i class="${8-j<=f?'f':''}"></i>`).join('')}${i===best?`<span class="pill dk" style="left:50%;top:${(8-f)/8*100}%">${esc(money0(x))}</span>`:''}</div>`}).join('');
-  return`<div class="card kpi gr"><div class="l">Ingresos<span class="chip">Margen ${Math.round(S.margin*100)}%</span></div><div class="v"><b data-count="${Math.round(S.rev)}">${money0(S.rev)}</b>${P?deltaHTML(S.rev,P.rev,w):''}</div><div class="sub">${P?`${money0(P.rev)} ${esc(w)}`:'Total vendido'}</div>
+  return`<div class="card kpi gr"><div class="l">Ingresos<span class="chip">Margen ${Math.round(S.margin*100)}%</span></div><div class="v"><b data-count="${r2(S.rev)}">${money0(S.rev)}</b>${P?deltaHTML(S.rev,P.rev,w):''}</div><div class="sub">${P?`${money0(P.rev)} ${esc(w)}`:'Total vendido'}</div>
   <div class="vis"><div class="heat">${cols}</div><div class="axis">${DIA.map(d=>`<span>${d}</span>`).join('')}</div></div></div>`}
 let donutData=null;
 function cardDonut(S){const base=S.n?S.L:soldAll();const hist=!S.n&&base.length;const units=ui.donut==='units',key=units?'n':'v';const by={};
@@ -356,7 +358,7 @@ function cardBoost(S){const bset=S.n>=2?S.L:soldAll();const W=bset.filter(p=>nb(
   const bar=(v,m,lab,i,acc)=>v===null?`<div class="vb"><b class="nd" style="bottom:0">sin datos</b></div>`:`<div class="vb"><b style="bottom:${Math.max(2,v/m*100)}%">${lab}</b><i class="${acc?'acc':''}" style="height:${Math.max(2,v/m*100)}%;--i:${i}"></i></div>`;
   let verdict='Cuando vendas móviles destacados y sin destacar, aquí verás si te compensa.';
   if(dW!==null&&dWO!==null){const diff=Math.round(dWO-dW);verdict=diff>0?`Destacando vendes <b>${diff} ${pl(diff,'día','días')} antes</b>`:diff<0?`Los destacados tardan <b>${-diff} ${pl(-diff,'día','días')} más</b>`:'Destacar no cambia el tiempo de venta';
-    const dp=Math.round(pW-pWO);verdict+=dp>=0?` y ganas <b>${money0(dp)} más</b> por móvil, ya contando lo que cuesta.`:` pero ganas <b>${money0(-dp)} menos</b> por móvil al pagar el destacado.`}
+    const dp=r2(pW-pWO);verdict+=dp>=0?` y ganas <b>${money0(dp)} más</b> por móvil, ya contando lo que cuesta.`:` pero ganas <b>${money0(-dp)} menos</b> por móvil al pagar el destacado.`}
   return`<div class="card"><div class="card-h"><h2>¿Compensa destacar?</h2></div>
   <div class="vgroups"><div class="vg"><div class="vbars">${bar(dW,md,Math.round(dW)+' d',0,true)}${bar(dWO,md,Math.round(dWO)+' d',1)}</div><span>Días hasta vender</span></div><div class="vg"><div class="vbars">${bar(pW,mp,money0(pW),2,true)}${bar(pWO,mp,money0(pWO),3)}</div><span>Beneficio medio</span></div></div>
   <div class="legend-wrap" style="margin:12px 0 0"><span><i style="background:var(--acc)"></i>Destacados</span><span><i style="background:var(--ink)"></i>Sin destacar</span></div><p class="verdict">${verdict}</p></div>`}
@@ -859,7 +861,7 @@ function route(){const h=location.hash.slice(1);ui.view=VIEWS.includes(h)?h:'res
 addEventListener('hashchange',route);route();boot();
 
 /* ================= acceso ================= */
-const APP_V='21';
+const APP_V='22';
 // Si hay una versión nueva publicada, se recarga sola (GitHub deja la página en caché unos minutos)
 async function checkUpdate(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=String((await r.json()).v);
   if(v&&v!==APP_V&&!pending&&scrim.hidden){const u=new URL(location.href);u.searchParams.set('v',v);location.replace(u.toString())}}catch{}}
